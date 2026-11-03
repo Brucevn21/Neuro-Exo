@@ -608,8 +608,6 @@ void setup() {
     motorWiring.pwmPin = PWM_PIN;
     motorWiring.BWSwitchPin = 0;
     motorWiring.FWSwitchPin = 0;
-    digitalWrite(motorWiring.FWSwitchPin, LOW);
-    digitalWrite(motorWiring.BWSwitchPin, LOW);
 
     motorLimit.forwardLimit = 80.0f;
     motorLimit.backwardLimit = ANGLE_STOP_MIN_DEG;  // targets and torque stay inside the angle stop
