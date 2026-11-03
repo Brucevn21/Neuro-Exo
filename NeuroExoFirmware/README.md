@@ -85,7 +85,13 @@ The Teensy prints on its USB serial port at 115200 baud:
 
 - Event lines such as `[Teensy] Trial started`, `[Teensy] Stop received - trial ended` and `[Teensy] Ignored: ...`.
 - `JOINT,...` CSV lines at 50 Hz for the [live visualizer](tools/visualizer/README.md).
-- A `[Teensy Telemetry]` line once per second: target, angle, measured and commanded current, patient effort, `Enc rejects: N (parity/status: M)` (encoder readings rejected in the last second), and the E-stop reason when one is latched (0 tracking, 1 invalid input, 2 overspeed, 3 overcurrent).
+- A `[Teensy Telemetry]` line once per second: target, angle, measured and commanded current, patient effort, `Enc rejects: N (parity/status: M)` (encoder readings rejected in the last second), and the E-stop reason when one is latched (0 tracking, 1 invalid input, 2 overspeed, 3 overcurrent, 4 angle stop).
+
+## Software angle stop
+
+During any trial, the control interrupt (every 2 ms) cuts the motor and latches an E-stop (reason 4) as soon as the joint angle goes below 0° or above 90° (`ANGLE_STOP_MIN_DEG` / `ANGLE_STOP_MAX_DEG` in `main.cpp`), and prints `[Teensy] SOFTWARE STOP ...`. Send a stop to clear it.
+
+If the joint is already outside that range when a trial starts, the trial may only bring it back: the stop trips if the joint gets more than 0.5° further out than the furthest-in point it has reached. Calibrate is refused outside the range. Targets for every mode must be within 0° to 80° (`motorLimit`); others are ignored. A dead encoder that reads all zeros sits at about -65°, so it now trips this stop too.
 
 ## Temporary bench-testing changes
 

@@ -44,6 +44,28 @@ on Windows):
 python joint_visualizer.py --port /dev/ttyACM0 --baud 115200
 ```
 
+### Jake's Linux laptop
+
+A `venv/` with the dependencies already exists in this folder. The `ttyACM`
+numbers swap depending on plug-in order (the Nano 33 BLE is also an
+`ttyACM*`), so use the Teensy's stable by-id path. From `tools/visualizer/`:
+
+```bash
+venv/bin/python joint_visualizer.py --port /dev/serial/by-id/usb-Teensyduino_Teensy_MIDI_16079260-if00
+```
+
+```bash
+.venv/bin/python arm_app.py
+```
+
+To recreate the venv: `python3 -m venv venv && venv/bin/pip install -r requirements.txt`.
+List connected boards with `ls -l /dev/serial/by-id/`.
+
+The visualizer and the arm app (`tools/arm_app`, which talks to the Nano over
+Bluetooth) can run at the same time; the visualizer only reads the Teensy's
+USB serial. Only one program can hold the Teensy port, so close any serial
+monitor (`pio device monitor`) first.
+
 Optional flags:
 
 - `--min-deg` / `--max-deg`: joint travel limits for the plot range (defaults

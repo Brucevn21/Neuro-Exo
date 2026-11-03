@@ -61,6 +61,19 @@ volatile uint8_t demoWaypoint = 0;             // index of the waypoint being mo
 // One-shot events from the control ISR, reported by loop().
 volatile bool calibrationFinishedEvent = false;
 volatile bool resistanceAbortEvent = false;
+volatile bool angleStopEvent = false;
+
+// Software angle stop: the control ISR cuts the motor and latches an E-stop the
+// moment the joint leaves this range. A trial that starts outside it may only
+// move back inward: how far out the joint may be only shrinks as it returns.
+const float ANGLE_STOP_MIN_DEG = 0.0f;
+const float ANGLE_STOP_MAX_DEG = 90.0f;
+const float ANGLE_STOP_RETURN_MARGIN_DEG = 0.5f;  // encoder jitter while returning inward
+volatile float angleStopAllowanceDeg = 0.0f;    // degrees outside the range this trial may still be
+
+float degOutsideAngleStop(float deg) {
+    return fmaxf(fmaxf(deg - ANGLE_STOP_MAX_DEG, ANGLE_STOP_MIN_DEG - deg), 0.0f);
+}
 
 motorWiring_t motorWiring;
 motorLimit_t motorLimit;
@@ -289,6 +302,20 @@ void motorControlISR() {
         return;
     }
 
+    const float outsideDeg = degOutsideAngleStop(encDeg);
+    if (outsideDeg > angleStopAllowanceDeg) {
+        safetyEstopLatched = true;
+        lastEstopReason = NeuroExoControl::EstopReason::AngleLimit;
+        angleStopEvent = true;
+        stopMotor();
+        motorMotionActive = false;
+        interpInitialized = false;
+        return;
+    }
+    angleStopAllowanceDeg = outsideDeg > 0.0f
+                                ? fminf(angleStopAllowanceDeg, outsideDeg + ANGLE_STOP_RETURN_MARGIN_DEG)
+                                : 0.0f;
+
     NeuroExoControl::ControlInput in;
     in.angleRad = encDeg * RAD_PER_DEG;
     in.setpointRad = setPointInterpolated * RAD_PER_DEG;
@@ -446,6 +473,16 @@ void processI2CCommand() {
     } else if (packet.mode == NeuroExoProtocol::Mode::Home) {
         targetDeg = HOME_ANGLE_DEG;
     }
+    if (targetDeg > motorLimit.forwardLimit || targetDeg < motorLimit.backwardLimit) {
+        Serial.println("[Teensy] Ignored: target outside the joint limits");
+        return;
+    }
+    const float startOutsideDeg = degOutsideAngleStop(startDeg);
+    if (startOutsideDeg > 0.0f && packet.mode == NeuroExoProtocol::Mode::Calibrate) {
+        // The sweep returns to its start, which would trip the angle stop.
+        Serial.println("[Teensy] Ignored: joint outside the angle stop range, move it back before calibrating");
+        return;
+    }
     const float distanceRad = fabsf(targetDeg - startDeg) * RAD_PER_DEG;
     const NeuroExoControl::AssistMode effortMode = effortModeFor(packet.mode);
     const float level = packet.setting / 10.0f;
@@ -465,10 +502,6 @@ void processI2CCommand() {
     } else if (packet.mode == NeuroExoProtocol::Mode::Calibrate) {
         if (distanceRad < CALIBRATION_MIN_RANGE_DEG * RAD_PER_DEG) {
             Serial.println("[Teensy] Ignored: calibration range under 10 deg");
-            return;
-        }
-        if (targetDeg > motorLimit.forwardLimit || targetDeg < motorLimit.backwardLimit) {
-            Serial.println("[Teensy] Ignored: calibration target outside the joint limits");
             return;
         }
         const NeuroExoControl::ControlConfig &cfg = ControlAlgorithm_GetConfig();
@@ -498,6 +531,7 @@ void processI2CCommand() {
     trialTimedOut = false;
     trialPatientResisting = false;
     patientEffortNm = 0.0f;
+    angleStopAllowanceDeg = startOutsideDeg > 0.0f ? startOutsideDeg + ANGLE_STOP_RETURN_MARGIN_DEG : 0.0f;
     if (!isTimedMode(packet.mode)) {
         ControlAlgorithm_BeginEffortTrial(effortMode, startDeg * RAD_PER_DEG, targetDeg * RAD_PER_DEG, level);
         setPointInterpolated = startDeg;
@@ -578,7 +612,7 @@ void setup() {
     digitalWrite(motorWiring.BWSwitchPin, LOW);
 
     motorLimit.forwardLimit = 80.0f;
-    motorLimit.backwardLimit = -150.0f;
+    motorLimit.backwardLimit = ANGLE_STOP_MIN_DEG;  // targets and torque stay inside the angle stop
 
     direction.FORWARD = LOW;
     direction.BACKWARD = HIGH;
@@ -640,6 +674,12 @@ void loop() {
     if (resistanceAbortEvent) {
         resistanceAbortEvent = false;
         Serial.println("[Teensy] Trial aborted - patient pushing against the motion");
+    }
+    if (angleStopEvent) {
+        angleStopEvent = false;
+        Serial.print("[Teensy] SOFTWARE STOP - joint at ");
+        Serial.print(encDeg, 2);
+        Serial.println(" deg left the 0..90 deg range (E-stop latched, send stop to clear)");
     }
 
     encBinary = myAS5045.read();
@@ -777,7 +817,7 @@ void loop() {
         if (safetyEstopLatched) {
             Serial.print(" | E-STOP reason ");
             Serial.print((int)lastEstopReason);
-            Serial.print(" (0=tracking, 1=invalid input, 2=overspeed, 3=overcurrent)");
+            Serial.print(" (0=tracking, 1=invalid input, 2=overspeed, 3=overcurrent, 4=angle stop)");
         }
         Serial.println();
     }

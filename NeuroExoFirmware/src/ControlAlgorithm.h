@@ -16,7 +16,8 @@ enum class EstopReason {
     None,
     InvalidInput,
     Overspeed,
-    Overcurrent
+    Overcurrent,
+    AngleLimit      // Set by main.cpp's software angle stop, not by the controller.
 };
 
 // Track (Neutral): robot supplies `assistance` x (PD + gravity) torque toward
