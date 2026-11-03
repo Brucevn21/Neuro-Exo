@@ -1,13 +1,7 @@
 # BeagleBone motor control and telemetry
 
-For the **250 packets/s BeagleBone/Nano trial using C++ and BlueZ**, start with
-[BLUEZ_TRIAL.md](BLUEZ_TRIAL.md). It includes the matching Nano firmware, a source
-transfer bundle, fresh-terminal build commands and packet-loss reporting, without Bleak.
-
-For the communication-only 250 Hz send/receive test, use the separate
-[packet demo guide](BLE_BENCHMARK.md). It starts from a fresh terminal and covers
-PlatformIO activation in WSL/Windows, both firmware uploads, copying the scripts,
-SSH from WSL to the BeagleBone, packet-loss reporting and restoration instructions.
+For the minimal max-rate packet test (BlueZ only, no Bleak), see
+[ble_blast/ble_blast.py](ble_blast/ble_blast.py) and its Nano sketch.
 
 Use both firmware environments from [NeuroExoFirmware](../NeuroExoFirmware/README.md),
 integrated from `ProtocolDemo`. The Teensy now accepts the framed commands and

@@ -3,7 +3,6 @@
 
 Original reader modes use only the standard library. TCP sends command 0 only.
 Bluetooth mode receives Classic RFCOMM; it does not connect to a BLE service.
-ble-benchmark tests numbered packets through Nano/Teensy (see BLE_BENCHMARK.md).
 ble-scan / ble-monitor / ble-control use the normal NeuroExo motor service.
 CAL, TEST, RAW, and IMU records require an added exporter in the C++ producer.
 """
@@ -155,9 +154,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     from neuroexo_motor import add_modes, run as run_motor
-    from ble_benchmark import add_mode, run as run_benchmark
     add_modes(modes)
-    add_mode(modes)
     modes.add_parser("demo", help="show synthetic examples without hardware")
     modes.add_parser("stdin", help="read logs or telemetry from a pipe or redirected file")
     tcp = modes.add_parser("tcp", help="poll the documented robot TCP status interface")
@@ -170,8 +167,6 @@ def main():
     bt.add_argument("--bind", default="00:00:00:00:00:00", help="local adapter MAC; default: any")
     bt.add_argument("--channel", type=int, default=1, choices=range(1, 31))
     args = parser.parse_args()
-    if args.mode == "ble-benchmark":
-        return run_benchmark(args)
     if args.mode in ("protocol-decode", "ble-scan", "ble-monitor", "ble-control"):
         return run_motor(args)
     if args.mode == "tcp" and (args.count < 0 or not 1 <= args.port <= 65535):
