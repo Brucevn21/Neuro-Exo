@@ -1,0 +1,161 @@
+diff --git a/NeuroExoFirmware/src/Nano33BLEFirmware.ino b/NeuroExoFirmware/src/Nano33BLEFirmware.ino
+index 0830c60..b2da082 100644
+--- a/NeuroExoFirmware/src/Nano33BLEFirmware.ino
++++ b/NeuroExoFirmware/src/Nano33BLEFirmware.ino
+@@ -11,14 +11,26 @@ using namespace NeuroExoProtocol;
+ // lost, duplicate and out-of-order packets plus arrival timing. Telemetry
+ // polling and PMS keep running so the radio/CPU load stays realistic.
+ // Counters reset on connect; a final summary prints on disconnect.
+-#define BLE_PACKET_TEST 1
++#define BLE_PACKET_TEST 0
+ 
+ // This Nano 33 BLE plays two roles:
+ //  1. Mediator: BLE peripheral toward the BeagleBone Black (BLE central) <-> I2C
+ //     master toward the Teensy 4.1 motor controller.
+ //  2. PMS: under-voltage protection for the shared power rail (relay cutoff).
+ const int SLAVE_ADDR = 0x08;
+-const unsigned long TELEMETRY_INTERVAL_MS = 20; // 50 Hz telemetry to the BeagleBone Black
++// Comm test (build with -DTELEMETRY_SEQ_TEST=1): instead of polling the Teensy, send 50 Hz telemetry frames
++// carrying a 32-bit counter (low 16 bits in the angle field, high 16 in the current field) so the receiver can
++// count lost, duplicate and out-of-order frames. Commands are still forwarded. See tools/latency_test/tests.
++#ifndef TELEMETRY_SEQ_TEST
++#define TELEMETRY_SEQ_TEST 0
++#endif
++#if TELEMETRY_SEQ_TEST
++const unsigned long TELEMETRY_INTERVAL_MS = 20; // 50 Hz under test
++uint32_t seqTestNext = 0;
++uint32_t seqTestNotifyFailed = 0;
++#else
++const unsigned long TELEMETRY_INTERVAL_MS = 10; // 100 Hz: halves the return-path wait for a fresh sample
++#endif
+ 
+ // Command characteristic: BeagleBone Black -> Nano, framed control packet.
+ BLEService jointService("180C");
+@@ -359,6 +371,7 @@ void setup() {
+ 
+   Serial.begin(115200);
+   Wire.begin();
++  Wire.setClock(400000);  // 12-byte frames: ~0.3 ms per transfer instead of ~1.2 ms
+ 
+   if (!BLE.begin()) {
+     Serial.println("BLE failed to start!");
+@@ -375,6 +388,8 @@ void setup() {
+   BLE.addService(jointService);
+ #if BLE_PACKET_TEST
+   commandChar.setEventHandler(BLEWritten, onTestCommandWritten);
++#else
++  commandChar.setEventHandler(BLEWritten, onCommandWritten);
+ #endif
+   BLE.advertise();
+ 
+@@ -411,6 +426,28 @@ void forwardStopToTeensy() {
+   forwardCommandToTeensy(encoded, frameLength);
+ }
+ 
++#if TELEMETRY_SEQ_TEST
++void sendSeqTestTelemetry() {
++  if (!telemetryChar.subscribed()) {
++    return;
++  }
++  TelemetryPacket t;
++  t.currentAngleDeg = (int16_t)(seqTestNext & 0xFFFF);
++  t.currentMilliAmps = (int16_t)(seqTestNext >> 16);
++  uint8_t encoded[MAX_FRAME_SIZE];
++  uint8_t length = encodeTelemetryFrame(t, encoded);
++  if (!telemetryChar.writeValue(encoded, length)) {
++    seqTestNotifyFailed++;  // counter still advances: the receiver sees this frame as lost
++  }
++  if (++seqTestNext % 1500 == 0) {
++    Serial.print("[SeqTest] sent ");
++    Serial.print(seqTestNext);
++    Serial.print(" frames, notify failures ");
++    Serial.println(seqTestNotifyFailed);
++  }
++}
++#endif
++
+ void pollTeensyTelemetry() {
+   int received = Wire.requestFrom(SLAVE_ADDR, (int)MAX_FRAME_SIZE);
+   if (received <= 0 || received > MAX_FRAME_SIZE) {
+@@ -432,6 +469,37 @@ void pollTeensyTelemetry() {
+   telemetryChar.writeValue(encoded, length);
+ }
+ 
++// Called by BLE.poll() once per write. Polling commandChar.written() saw only the latest value, so two
++// writes landing in one connection event (a Stop then a move) silently lost the first.
++void onCommandWritten(BLEDevice, BLECharacteristic characteristic) {
++  const int len = characteristic.valueLength();
++  const uint8_t *bytes = characteristic.value();
++  unsigned long now = millis();
++  if (now - lastCommandByteTime > FRAME_TIMEOUT_MS) {
++    commandParser.reset();
++  }
++  lastCommandByteTime = now;
++  if (len <= 0 || len > MAX_FRAME_SIZE) {
++    return;
++  }
++  for (int i = 0; i < len; ++i) {
++    commandParser.push(bytes[i]);
++  }
++  Frame frame;
++  ControlPacket command;
++  if (commandParser.takeFrame(frame)) {
++    if (decodeControlFrame(frame, command)) {
++      uint8_t encoded[MAX_FRAME_SIZE];
++      uint8_t frameLength = encodeControlFrame(command, encoded);
++      forwardCommandToTeensy(encoded, frameLength);  // forward first: USB serial prints take milliseconds
++      printReceivedCommand(encoded, frameLength, command);
++    } else if (isStopFrame(frame)) {
++      forwardStopToTeensy();
++      Serial.println("[Bridge] Stop received from host");
++    }
++  }
++}
++
+ void loop() {
+   // Runs every iteration, connected or not - power protection can't wait on BLE.
+   checkPowerSupply();
+@@ -453,38 +521,16 @@ void loop() {
+ #if BLE_PACKET_TEST
+       servicePacketTest();
+ #else
+-      if (commandChar.written()) {
+-        uint8_t bytes[MAX_FRAME_SIZE];
+-        int len = commandChar.readValue(bytes, MAX_FRAME_SIZE);
+-        unsigned long now = millis();
+-        if (now - lastCommandByteTime > FRAME_TIMEOUT_MS) {
+-          commandParser.reset();
+-        }
+-        lastCommandByteTime = now;
+-        if (len > 0 && len <= MAX_FRAME_SIZE) {
+-          for (int i = 0; i < len; ++i) {
+-            commandParser.push(bytes[i]);
+-          }
+-          Frame frame;
+-          ControlPacket command;
+-          if (commandParser.takeFrame(frame)) {
+-            if (decodeControlFrame(frame, command)) {
+-              uint8_t encoded[MAX_FRAME_SIZE];
+-              uint8_t frameLength = encodeControlFrame(command, encoded);
+-              printReceivedCommand(encoded, frameLength, command);
+-              forwardCommandToTeensy(encoded, frameLength);
+-            } else if (isStopFrame(frame)) {
+-              Serial.println("[Bridge] Stop received from host");
+-              forwardStopToTeensy();
+-            }
+-          }
+-        }
+-      }
++      BLE.poll();  // runs onCommandWritten once per write
+ #endif
+ 
+       if (millis() - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
+         lastTelemetryTime += TELEMETRY_INTERVAL_MS;
++#if TELEMETRY_SEQ_TEST
++        sendSeqTestTelemetry();
++#else
+         pollTeensyTelemetry();
++#endif
+       }
+     }
+ 
