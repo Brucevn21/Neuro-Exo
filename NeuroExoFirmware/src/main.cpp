@@ -8,7 +8,6 @@
  * - Encoder-based position feedback and safety checks
  */
 
-#include <Wire.h>
 #include <IntervalTimer.h>
 #include "motorDriver.h"
 #include "pinMap4.1.h"
@@ -17,9 +16,24 @@
 #include "luu_utils.h"
 #include "ControlAlgorithm.h"
 #include "commProtocol.h"
+#include <Wire.h>
 
+// I2C slave to the Nano: Teensy 18 (SDA) <-> Nano A4, Teensy 19 (SCL) <-> Nano A5.
 const int SLAVE_ADDR = 0x08;
 volatile bool triggerMotor = false;
+
+// End-to-end latency test (tools/latency_test): "LAT,<stage>,<seq>" lines on USB serial.
+// seq rides in the patientEffort field of telemetry (unused in Neutral/Home trials).
+#ifndef LATENCY_LOG
+#define LATENCY_LOG 0
+#endif
+#if LATENCY_LOG
+const float LAT_MOVE_DEG = 2.0f;                // encoder change that counts as "motor moving"
+volatile uint16_t latSeq = 0;
+volatile int32_t latServedSeq = -1;             // set by the bus ISR, printed from loop()
+bool latArmed = false;
+float latStartDeg = 0.0f;
+#endif
 
 volatile NeuroExoProtocol::Mode lastCommandedMode = NeuroExoProtocol::Mode::Neutral;
 volatile NeuroExoProtocol::Speed lastCommandedSpeed = NeuroExoProtocol::Speed::Medium;
@@ -41,7 +55,7 @@ bool invalidCommand = false;
 // resists, or the time limit expires (move time at the slowest speed the mode
 // can run + margin). A Calibrate trial ends when its sweep is done.
 // motorMotionActive is "trial active".
-const float TRIAL_TARGET_TOLERANCE_DEG = 2.0f;
+const float TRIAL_TARGET_TOLERANCE_DEG = 1.5f;
 const float TIMED_TARGET_TOLERANCE_DEG = 1.0f;  // Neutral/Demo/Home settle closer
 const unsigned long TRIAL_TIMEOUT_MARGIN_MS = 5000;
 const float CALIBRATION_MIN_RANGE_DEG = 10.0f;
@@ -49,7 +63,7 @@ const unsigned long CALIBRATION_PASS_MARGIN_MS = 3000;  // accelerating / settli
 unsigned long trialStartMs = 0;
 unsigned long trialTimeLimitMs = 0;
 volatile bool trialTargetReached = false;
-bool trialTimedOut = false;
+volatile bool trialTimedOut = false;
 volatile bool trialPatientResisting = false;   // last Assistive trial aborted on resistance
 // Demo and Home are constant-speed moves like Neutral but pick their own targets. Demo
 // runs through the waypoints in order, one leg each, skipping the first
@@ -62,12 +76,27 @@ volatile uint8_t demoWaypoint = 0;             // index of the waypoint being mo
 volatile bool calibrationFinishedEvent = false;
 volatile bool resistanceAbortEvent = false;
 volatile bool angleStopEvent = false;
+volatile bool linkLostEvent = false;
+volatile bool calibrationStalledEvent = false;
+
+// Calibrate drags its reference along with the joint, so the tracking check can't see a motor
+// that isn't responding (e.g. unpowered). Good sweeps pause up to 1.7 s at the turnarounds.
+const float CALIBRATION_STALL_DEG = 0.5f;
+const uint32_t CALIBRATION_STALL_MS = 3000;
+volatile float calibrationMovedDeg = 0.0f;      // angle at the last real movement
+volatile uint32_t calibrationMovedMs = 0;
+
+// The Nano polls telemetry every 10-20 ms while its BLE link is up. If it goes quiet for
+// COMMAND_TIMEOUT_MS mid-trial (frozen, unplugged), no Stop could arrive, so end the trial.
+volatile uint32_t lastBusMs = 0;
+volatile bool trialLinkLost = false;            // last trial ended this way
 
 // Software angle stop: the control ISR cuts the motor and latches an E-stop the
 // moment the joint leaves this range. A trial that starts outside it may only
 // move back inward: how far out the joint may be only shrinks as it returns.
-const float ANGLE_STOP_MIN_DEG = 0.0f;
+const float ANGLE_STOP_MIN_DEG = -4.5f;  // trips at -5 deg once the tolerance is added
 const float ANGLE_STOP_MAX_DEG = 90.0f;
+const float ANGLE_STOP_TOLERANCE_DEG = 0.5f;      // encoder jitter (0.09 deg steps) at the edge is not leaving it
 const float ANGLE_STOP_RETURN_MARGIN_DEG = 0.5f;  // encoder jitter while returning inward
 volatile float angleStopAllowanceDeg = 0.0f;    // degrees outside the range this trial may still be
 
@@ -86,7 +115,7 @@ unsigned int encBinary;
 float encRaw;
 volatile float encDeg = 0.0f;
 float encRange[2] = {180, -180};
-float encOffset = 65.21f;
+float encOffset = 59.11f;  // re-zeroed 2026-12-06: true 0 read -6.1 deg with 65.21
 int nbits = 16;
 // The loop reads the encoder every ~0.1 ms, so a real jump of several degrees
 // between reads is impossible: treat it as a bad read and hold the last value.
@@ -187,17 +216,18 @@ const float RAD_PER_DEG = 0.01745329f;
 // ESCON Studio current set-value at 90 % PWM duty. MUST be set to match the
 // ESCON configuration; while 0 the controller stays off and the motor is never enabled.
 const float ESCON_FULL_SCALE_CURRENT_A = 3.29f;
+const float EFFORT_LEVELS[3] = {0.1f, 0.5f, 1.0f};  // Low / Medium / High (share of the motor's max torque)
 const float NEUTRAL_ASSISTANCE = 1.0f;        // Neutral mode: robot does all the work (passive motion)
 const float NEUTRAL_MAX_TRACKING_ERROR_DEG = 10.0f;  // Neutral only
 
 NeuroExoControl::ControlConfig makeControlConfig() {
     NeuroExoControl::ControlConfig cfg;
     cfg.esconFullScaleCurrentA = ESCON_FULL_SCALE_CURRENT_A;
-    cfg.kpNmPerRad = 600.0f;
-    cfg.kdNmSPerRad = 12.0f;
+    cfg.kpNmPerRad = 400.0f;                  // tuned on the built arm, no limb (2026-12-04)
+    cfg.kdNmSPerRad = 20.0f;
     cfg.frictionCompNm = 3.0f;                // ~0.55 A: keeps the joint sliding once it moves (bench-tuned, no limb)
     cfg.frictionRampRad = 1.0f * RAD_PER_DEG;
-    cfg.frictionStaticNm = 9.3f;              // ~1.7 A: breaks it free from rest
+    cfg.frictionStaticNm = 3.0f;              // = frictionCompNm: no breakaway kick, it caused a 9.5 Hz shake at Slow
     cfg.frictionStribeckRadPerSec = 1.5f * RAD_PER_DEG;
     cfg.massKg = 0.0f;                        // Set limb + brace mass to enable gravity compensation
     cfg.centerOfMassM = 0.0f;
@@ -219,14 +249,15 @@ NeuroExoControl::ControlConfig makeControlConfig() {
     cfg.approachGainPerSec = 2.0f;            // slows to 20 deg/s at 10 deg from the target
     cfg.effortFilterHz = 3.0f;
     cfg.effortDeadbandNm = 0.5f;
-    cfg.creepMinRadPerSec = 1.0f * RAD_PER_DEG;   // no effort at 10 % assistance
-    cfg.creepMaxRadPerSec = 5.0f * RAD_PER_DEG;   // no effort at 90 % assistance
-    cfg.virtualDampingNmSPerRad = 28.6f;      // 5 N*m of help at 50 % -> +20 deg/s
-    cfg.maxAssistSpeedRadPerSec = 45.0f * RAD_PER_DEG;
+    cfg.creepMinRadPerSec = 1.0f * RAD_PER_DEG;   // Assistive with no push
     cfg.resistAbortNm = 2.0f;
     cfg.resistAbortSec = 0.3f;
     cfg.resistSpeedRadPerSec = 10.0f * RAD_PER_DEG;
-    cfg.resistMaxTorqueNm = 10.0f;            // level 9 -> up to 9 N*m against the patient
+    cfg.resistMaxTorqueNm = cfg.maxTorqueNm;  // level x motor max: High (1.0) -> the motor's full torque against the patient
+    cfg.workoutSpeedRadPerSec = 5.0f * RAD_PER_DEG;   // full pace, every level
+    cfg.workoutPushNm = 1.0f;                 // Assistive: a light push reaches full pace (weak patients)
+    cfg.workoutBrakeKpNmPerRad = 300.0f;      // ~5 N*m per deg ahead
+    cfg.workoutMaxBrakeNm = 6.0f;             // brake caps: Low 0.6, Medium 3, High 6 N*m (weak-patient scale)
     cfg.calSlowRadPerSec = 5.0f * RAD_PER_DEG;
     cfg.calFastRadPerSec = 20.0f * RAD_PER_DEG;
     return cfg;
@@ -247,8 +278,6 @@ volatile bool safetyEstopLatched = false;
 volatile NeuroExoControl::EstopReason lastEstopReason = NeuroExoControl::EstopReason::None;
 volatile float commandedCurrentA = 0.0f;
 
-void receiveEvent(int howMany);
-void requestEvent();
 void motorControlISR();
 void processI2CCommand();
 void updateTelemetryFrame();
@@ -302,8 +331,31 @@ void motorControlISR() {
         return;
     }
 
+    const uint32_t busMs = lastBusMs;  // read before millis(): a poll in between must not make the gap negative
+    if (!DISABLE_SAFETIES && millis() - busMs > NeuroExoProtocol::COMMAND_TIMEOUT_MS) {
+        trialLinkLost = true;
+        linkLostEvent = true;
+        stopMotor();
+        motorMotionActive = false;
+        interpInitialized = false;
+        return;
+    }
+
+    if (!DISABLE_SAFETIES && mode == NeuroExoProtocol::Mode::Calibrate) {
+        if (fabsf(encDeg - calibrationMovedDeg) > CALIBRATION_STALL_DEG) {
+            calibrationMovedDeg = encDeg;
+            calibrationMovedMs = millis();
+        } else if (millis() - calibrationMovedMs > CALIBRATION_STALL_MS) {
+            trialTimedOut = true;
+            calibrationStalledEvent = true;
+            stopMotor();
+            motorMotionActive = false;
+            return;
+        }
+    }
+
     const float outsideDeg = degOutsideAngleStop(encDeg);
-    if (outsideDeg > angleStopAllowanceDeg) {
+    if (!DISABLE_SAFETIES && outsideDeg > fmaxf(angleStopAllowanceDeg, ANGLE_STOP_TOLERANCE_DEG)) {
         safetyEstopLatched = true;
         lastEstopReason = NeuroExoControl::EstopReason::AngleLimit;
         angleStopEvent = true;
@@ -324,14 +376,14 @@ void motorControlISR() {
     in.measuredCurrentA = measuredMotorCurrentA;
     in.dtSec = CONTROL_DT_S;
     in.mode = effortModeFor(mode);
-    in.atForwardLimit = encDeg >= motorLimit.forwardLimit;
-    in.atBackwardLimit = encDeg <= motorLimit.backwardLimit;
+    in.atForwardLimit = !DISABLE_SAFETIES && encDeg >= motorLimit.forwardLimit;
+    in.atBackwardLimit = !DISABLE_SAFETIES && encDeg <= motorLimit.backwardLimit;
 
     NeuroExoControl::ControlOutput out;
     float currentA;
     bool trackingFault = false;
     if (timedMove) {
-        trackingFault = fabsf(setPointInterpolated - encDeg) > NEUTRAL_MAX_TRACKING_ERROR_DEG;
+        trackingFault = !DISABLE_SAFETIES && fabsf(setPointInterpolated - encDeg) > NEUTRAL_MAX_TRACKING_ERROR_DEG;
         in.assistance = NEUTRAL_ASSISTANCE;
         in.currentLimitScale = maxEffortScaleForSpeed(lastCommandedSpeed);
         currentA = ControlAlgorithm_Update(in, out);
@@ -372,13 +424,13 @@ void motorControlISR() {
 }
 
 void receiveEvent(int howMany) {
+    lastBusMs = millis();
     if (howMany < 1 || howMany > (int)sizeof(i2cReceiveBuffer) || i2cReceiveReady) {
         while (Wire.available()) {
             Wire.read();
         }
         return;
     }
-
     for (uint8_t i = 0; i < (uint8_t)howMany && Wire.available(); ++i) {
         i2cReceiveBuffer[i] = Wire.read();
     }
@@ -390,8 +442,12 @@ void receiveEvent(int howMany) {
 }
 
 void requestEvent() {
-    const uint8_t bufferIndex = activeTelemetryBuffer;
-    Wire.write((const uint8_t *)telemetryBuffers[bufferIndex], telemetryFrameLength);
+    lastBusMs = millis();
+    const uint8_t *frame = telemetryBuffers[activeTelemetryBuffer];
+    Wire.write(frame, telemetryFrameLength);
+#if LATENCY_LOG
+    latServedSeq = (int16_t)((frame[8] << 8) | frame[9]);
+#endif
 }
 
 void processI2CCommand() {
@@ -444,6 +500,9 @@ void processI2CCommand() {
         return;
     }
 
+#if LATENCY_LOG
+    Serial.println("LAT,teensy_cmd_rx,");
+#endif
     Serial.print("[Teensy] Command received - Target: ");
     Serial.print(packet.targetAngleDeg);
     Serial.print(" deg | Mode: ");
@@ -461,7 +520,7 @@ void processI2CCommand() {
         return;
     }
 
-    const float startDeg = encDeg;
+    float startDeg = encDeg;
     uint8_t firstDemoWaypoint = 0;
     if (packet.mode == NeuroExoProtocol::Mode::Demo &&
         fabsf(startDeg - DEMO_WAYPOINTS_DEG[0]) <= TIMED_TARGET_TOLERANCE_DEG) {
@@ -473,19 +532,23 @@ void processI2CCommand() {
     } else if (packet.mode == NeuroExoProtocol::Mode::Home) {
         targetDeg = HOME_ANGLE_DEG;
     }
-    if (targetDeg > motorLimit.forwardLimit || targetDeg < motorLimit.backwardLimit) {
+    if (!DISABLE_SAFETIES && (targetDeg > motorLimit.forwardLimit || targetDeg < motorLimit.backwardLimit)) {
         Serial.println("[Teensy] Ignored: target outside the joint limits");
         return;
     }
     const float startOutsideDeg = degOutsideAngleStop(startDeg);
     if (startOutsideDeg > 0.0f && packet.mode == NeuroExoProtocol::Mode::Calibrate) {
-        // The sweep returns to its start, which would trip the angle stop.
-        Serial.println("[Teensy] Ignored: joint outside the angle stop range, move it back before calibrating");
-        return;
+        if (startOutsideDeg > ANGLE_STOP_TOLERANCE_DEG) {
+            // The sweep returns to its start, which would trip the angle stop.
+            Serial.println("[Teensy] Ignored: joint outside the angle stop range, move it back before calibrating");
+            return;
+        }
+        // Homing can rest a hair outside: sweep from the edge itself, not from out there.
+        startDeg = fminf(fmaxf(startDeg, ANGLE_STOP_MIN_DEG), ANGLE_STOP_MAX_DEG);
     }
     const float distanceRad = fabsf(targetDeg - startDeg) * RAD_PER_DEG;
     const NeuroExoControl::AssistMode effortMode = effortModeFor(packet.mode);
-    const float level = packet.setting / 10.0f;
+    const float level = EFFORT_LEVELS[packet.setting - 1];  // validated 1..3 by the codec
     float speedDegPerSec = interpSpeedDegPerSec;
     unsigned long moveMs = 0;
 
@@ -529,6 +592,7 @@ void processI2CCommand() {
     interpInitialized = false;
     trialTargetReached = false;
     trialTimedOut = false;
+    trialLinkLost = false;
     trialPatientResisting = false;
     patientEffortNm = 0.0f;
     angleStopAllowanceDeg = startOutsideDeg > 0.0f ? startOutsideDeg + ANGLE_STOP_RETURN_MARGIN_DEG : 0.0f;
@@ -537,8 +601,14 @@ void processI2CCommand() {
         setPointInterpolated = startDeg;
     }
     trialStartMs = millis();
+    calibrationMovedDeg = encDeg;
+    calibrationMovedMs = trialStartMs;
     trialTimeLimitMs = moveMs + TRIAL_TIMEOUT_MARGIN_MS;
     motorMotionActive = true;
+#if LATENCY_LOG
+    latStartDeg = encDeg;
+    latArmed = true;
+#endif
     interrupts();
     switch (packet.mode) {
         case NeuroExoProtocol::Mode::Calibrate:
@@ -578,6 +648,9 @@ void updateTelemetryFrame() {
     if (trialPatientResisting) {
         packet.status |= static_cast<uint8_t>(NeuroExoProtocol::TelemetryStatus::PatientResisting);
     }
+    if (trialLinkLost) {
+        packet.status |= static_cast<uint8_t>(NeuroExoProtocol::TelemetryStatus::CommandTimeout);
+    }
     if (safetyEstopLatched) {
         packet.status |= static_cast<uint8_t>(NeuroExoProtocol::TelemetryStatus::SafetyFault);
     }
@@ -585,6 +658,9 @@ void updateTelemetryFrame() {
         packet.status |= static_cast<uint8_t>(NeuroExoProtocol::TelemetryStatus::InvalidCommand);
     }
 
+#if LATENCY_LOG
+    packet.patientEffortCentiNm = (int16_t)(++latSeq & 0x7FFF);
+#endif
     const uint8_t nextBuffer = 1 - activeTelemetryBuffer;
     const uint8_t length = NeuroExoProtocol::encodeTelemetryFrame(packet, telemetryBuffers[nextBuffer]);
     noInterrupts();
@@ -610,7 +686,7 @@ void setup() {
     motorWiring.FWSwitchPin = 0;
 
     motorLimit.forwardLimit = 80.0f;
-    motorLimit.backwardLimit = ANGLE_STOP_MIN_DEG;  // targets and torque stay inside the angle stop
+    motorLimit.backwardLimit = 0.0f;  // targets stay at 0 deg or above, well inside the angle stop
 
     direction.FORWARD = LOW;
     direction.BACKWARD = HIGH;
@@ -630,6 +706,9 @@ void setup() {
     Wire.onRequest(requestEvent);
     updateTelemetryFrame();
 
+    if (DISABLE_SAFETIES) {
+        Serial.println("!!! DISABLE_SAFETIES build: ALL motion safeties are OFF - bench test only !!!");
+    }
     Serial.println("========================================");
     Serial.println("NeuroExoFirmware - Main Controller");
     Serial.println("========================================");
@@ -653,7 +732,7 @@ void loop() {
 
     processI2CCommand();
     noInterrupts();
-    const bool timeLimitHit = motorMotionActive && millis() - trialStartMs > trialTimeLimitMs;
+    const bool timeLimitHit = !DISABLE_SAFETIES && motorMotionActive && millis() - trialStartMs > trialTimeLimitMs;
     if (timeLimitHit) {
         motorMotionActive = false;
         trialTimedOut = true;
@@ -672,6 +751,14 @@ void loop() {
     if (resistanceAbortEvent) {
         resistanceAbortEvent = false;
         Serial.println("[Teensy] Trial aborted - patient pushing against the motion");
+    }
+    if (linkLostEvent) {
+        linkLostEvent = false;
+        Serial.println("[Teensy] Trial aborted - Nano stopped responding");
+    }
+    if (calibrationStalledEvent) {
+        calibrationStalledEvent = false;
+        Serial.println("[Teensy] Calibration aborted - the arm is not moving (check motor power)");
     }
     if (angleStopEvent) {
         angleStopEvent = false;
@@ -696,7 +783,7 @@ void loop() {
     } else {
         encRejectedReads++;
         lastEncRejectMicros = micros();
-        if (++encConsecutiveRejects >= ENCODER_MAX_CONSECUTIVE_REJECTS) {
+        if (++encConsecutiveRejects >= ENCODER_MAX_CONSECUTIVE_REJECTS && !DISABLE_SAFETIES) {
             noInterrupts();
             if (motorMotionActive) {
                 motorMotionActive = false;
@@ -754,6 +841,18 @@ void loop() {
     float currentVoltage = (3.3f * (float)adcCurrent) / 1023.0f;
     measuredMotorCurrentA = (currentVoltage - CURRENT_SENSOR_ZERO_V) * CURRENT_SENSOR_A_PER_V;
     updateTelemetryFrame();
+#if LATENCY_LOG
+    if (latArmed && fabsf(encDeg - latStartDeg) >= LAT_MOVE_DEG) {
+        latArmed = false;
+        Serial.println("LAT,teensy_moved,");
+    }
+    if (latServedSeq >= 0) {
+        const int32_t served = latServedSeq;
+        latServedSeq = -1;
+        Serial.print("LAT,teensy_tel_tx,");
+        Serial.println(served);
+    }
+#endif
 
     // Compact CSV line consumed by the Python live joint visualizer.
     if (STREAM_JOINT_CSV && currentTime - lastStreamTime >= STREAM_INTERVAL_MS) {

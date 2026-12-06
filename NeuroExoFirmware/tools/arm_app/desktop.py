@@ -103,14 +103,11 @@ class Desktop:
         self.target = tk.StringVar(value="60")
         self.target_box = ttk.Spinbox(controls, from_=-150, to=80, textvariable=self.target)
         self.target_box.pack(fill="x", pady=(4, 12))
-        self.level = tk.IntVar(value=5)
-        self.level_label = ttk.Label(controls, text="Assistance · 50%")
+        self.level = tk.StringVar(value="Medium")
+        self.level_label = ttk.Label(controls, text="Assistance")
         self.level_label.pack(anchor="w")
-        self.slider = tk.Scale(controls, from_=1, to=9, resolution=1, orient="horizontal", variable=self.level, showvalue=False,
-                               bg=BG, fg=MUTED, troughcolor="#213b53", highlightthickness=0, activebackground=TEAL,
-                               command=lambda _: self.level_label.configure(text=f"{'Resistance' if self.mode.get() == 'Resistive' else 'Assistance'} · {self.level.get() * 10}%"))
-        self.slider.pack(fill="x")
-        ttk.Label(controls, text="10%                                      90%", style="Muted.TLabel").pack(fill="x")
+        self.level_box = ttk.Combobox(controls, textvariable=self.level, values=["Low", "Medium", "High"], state="readonly")
+        self.level_box.pack(fill="x", pady=(4, 0))
         ttk.Label(controls, text="Applies to the next trial.", style="Muted.TLabel").pack(anchor="w", pady=(4, 12))
         ttk.Label(controls, text="Speed · Neutral / Demo / Home").pack(anchor="w")
         self.speed = tk.StringVar(value="Slow")
@@ -146,7 +143,7 @@ class Desktop:
         self.table.pack(fill="x", pady=(8, 0))
 
         def scroll_body(event):
-            if event.widget not in (canvas, self.slider):
+            if event.widget not in (canvas,):
                 direction = -1 if getattr(event, "num", None) == 4 or getattr(event, "delta", 0) > 0 else 1
                 scroll_canvas.yview_scroll(direction * 3, "units")
 
@@ -166,7 +163,7 @@ class Desktop:
         mode = mode or self.mode.get().lower()
         try:
             target = int(self.target.get()) if mode not in ("demo", "home") else 0
-            setting = self.level.get() if mode in ("assistive", "resistive") else (0 if mode == "calibrate" else ["Slow", "Medium", "High"].index(self.speed.get()))
+            setting = (["Low", "Medium", "High"].index(self.level.get()) + 1) if mode in ("assistive", "resistive") else (0 if mode == "calibrate" else ["Slow", "Medium", "High"].index(self.speed.get()))
         except ValueError:
             messagebox.showerror("Target angle", "Enter a whole number from −150 to 80 degrees.")
             return
@@ -199,8 +196,8 @@ class Desktop:
         for widget in (self.mode_box, self.speed_box):
             widget.configure(state="disabled" if busy else "readonly")
         self.target_box.configure(state="disabled" if busy else "normal")
-        self.slider.configure(state="disabled" if busy or self.mode.get() == "Neutral" else "normal")
-        self.level_label.configure(text=f"{'Resistance' if self.mode.get() == 'Resistive' else 'Assistance'} · {self.level.get() * 10}%")
+        self.level_box.configure(state="disabled" if busy or self.mode.get() == "Neutral" else "readonly")
+        self.level_label.configure(text="Resistance")
         ready = state["can_start"]
         self.start_button.configure(state="normal" if ready and (self.mode.get() == "Neutral" or state["calibrated"]) else "disabled")
         for widget in (self.demo_button, self.home_button, self.cal_button):

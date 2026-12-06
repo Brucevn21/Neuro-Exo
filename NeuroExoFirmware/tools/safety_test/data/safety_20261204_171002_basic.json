@@ -1,0 +1,217 @@
+[
+ {
+  "name": "reject target 81",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "reject target 90",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "reject target 120",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "reject target -1",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "reject target -10",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "corrupted frame ignored",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "Stop mid-move #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.79,
+  "t": 1.490051646993379,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.61,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.79,
+  "err": 0.1700000000000017,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 8.77550701261498,
+  "coast": 0.17999999999999972
+ },
+ {
+  "name": "Stop mid-move #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.88,
+  "t": 1.5000104969949462,
+  "max": 24.97,
+  "min": 20.48,
+  "rest": 24.7,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.88,
+  "err": 0.19000000000000128,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 19.1558180085849,
+  "coast": 0.17999999999999972
+ },
+ {
+  "name": "Stop mid-move #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 24.97,
+  "t": 1.5202634949964704,
+  "max": 24.97,
+  "min": 20.57,
+  "rest": 24.79,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.97,
+  "err": 0.1700000000000017,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 36.848358999122865,
+  "coast": 0.08999999999999986
+ },
+ {
+  "name": "Stop mid-move #4",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.79,
+  "t": 1.4997833410016028,
+  "max": 24.88,
+  "min": 20.48,
+  "rest": 24.7,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.79,
+  "err": 0.1999999999999993,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 22.240379999857396,
+  "coast": 0.17999999999999972
+ },
+ {
+  "name": "Stop mid-move #5",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.88,
+  "t": 1.5299941160046728,
+  "max": 24.97,
+  "min": 20.48,
+  "rest": 24.7,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.88,
+  "err": 0.1999999999999993,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 47.13436299061868,
+  "coast": 0.17999999999999972
+ },
+ {
+  "name": "Stop mid-move High #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 29.36,
+  "t": 0.6201724700076738,
+  "max": 29.8,
+  "min": 20.48,
+  "rest": 29.45,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 29.45,
+  "err": 0.5100000000000016,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 48.74877400288824,
+  "coast": 0.9700000000000024
+ },
+ {
+  "name": "Stop mid-move High #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 29.1,
+  "t": 0.5999692850018619,
+  "max": 29.54,
+  "min": 20.48,
+  "rest": 29.27,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 29.18,
+  "err": 0.4399999999999977,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 23.031165008433163,
+  "coast": 0.7100000000000009
+ },
+ {
+  "name": "second move ignored while running",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 28.92,
+  "t": 2.8800842229975387,
+  "max": 29.1,
+  "min": 20.48,
+  "rest": 28.75,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 28.92,
+  "err": 0.22999999999999687,
+  "msgs": [
+   "[Teensy] Command received - Target: 30 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Command received - Target: 10 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Ignored: trial in progress (send stop first)"
+  ],
+  "act_ms": 1908.3163120085374,
+  "coast": 5.890000000000001
+ }
+]

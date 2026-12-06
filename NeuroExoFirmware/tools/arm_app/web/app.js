@@ -70,9 +70,8 @@ $("stop").addEventListener("click", () => action("stop"));
 $("demo").addEventListener("click", () => start("demo"));
 $("home").addEventListener("click", () => start("home"));
 $("calibrate").addEventListener("click", () => start("calibrate"));
-$("level").addEventListener("input", () => { $("level-value").textContent = `${Number($("level").value) * 10}%`; });
 $("mode").addEventListener("change", () => {
-  $("level-label").textContent = $("mode").value === "resistive" ? "Resistance" : "Assistance";
+  $("level-label").textContent = "Resistance";
   updateControls();
 });
 
@@ -181,7 +180,7 @@ async function poll() {
 }
 
 // Real 3D geometry with camera projection and depth-sorted, shaded polygons.
-// Encoder 0° is drawn as a straight elbow; this is a schematic, not a CAD model.
+// Encoder 0° is drawn as the CAD pose (arm straight).
 let azimuth = 35, elevation = 18, zoom = 1;
 const armCanvas = $("arm");
 let pointer = null;
@@ -219,24 +218,22 @@ function prepare(canvas) {
 }
 
 const cross = (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]];
-function cylinder(a, b, radius, color) {
-  let axis = b.map((v, i) => v-a[i]);
-  const length = Math.hypot(...axis);
-  axis = axis.map(v => v/length);
-  let u = cross(axis, Math.abs(axis[1]) < .9 ? [0, 1, 0] : [1, 0, 0]);
-  const norm = Math.hypot(...u);
-  u = u.map(v => v/norm);
-  const v = cross(axis, u), n = 16;
-  const rings = [a, b].map(point => Array.from({length: n}, (_, i) => point.map((p, j) => p + radius*(u[j]*Math.cos(i*2*Math.PI/n)+v[j]*Math.sin(i*2*Math.PI/n)))));
-  const faces = rings.map(points => ({points, color}));
-  for (let i = 0; i < n; ++i) faces.push({points: [rings[0][i], rings[0][(i+1)%n], rings[1][(i+1)%n], rings[1][i]], color});
-  return faces;
-}
+// CAD assembly from arm_model.json (made by CAD/step_to_arm_model.py); forearm parts rotate with the encoder.
+let model = null;
+fetch("/arm_model.json").then(r => r.json()).then(m => {
+  model = m;
+  model.floor = Math.min(...m.groups.flatMap(g => g.vertices.map(v => v[2])));
+  renderArm();
+});
 
 function renderArm() {
   const [ctx, w, h] = prepare(armCanvas);
+  if (!model) return;
   const az = azimuth*Math.PI/180, el = elevation*Math.PI/180;
+  const toward = [Math.sin(az)*Math.cos(el), Math.cos(az)*Math.cos(el), Math.sin(el)];
+  const [cx, cy, cz] = model.center;
   function project([x, y, z]) {
+    x -= cx; y -= cy; z -= cz;
     const horizontal = x*Math.cos(az)-y*Math.sin(az);
     const away = x*Math.sin(az)+y*Math.cos(az);
     const vertical = z*Math.cos(el)-away*Math.sin(el);
@@ -251,33 +248,32 @@ function renderArm() {
   }
   ctx.lineWidth = 1;
   for (let i = -4; i <= 4; ++i) {
-    line([i*.35,-1.4,-1.4], [i*.35,1.4,-1.4], "#20364d");
-    line([-1.4,i*.35,-1.4], [1.4,i*.35,-1.4], "#20364d");
+    line([cx+i*.3, cy-1.2, model.floor], [cx+i*.3, cy+1.2, model.floor], "#20364d");
+    line([cx-1.2, cy+i*.3, model.floor], [cx+1.2, cy+i*.3, model.floor], "#20364d");
   }
-  const angle = (state?.angle || 0)*Math.PI/180;
-  const along = t => [t*Math.sin(angle), 0, -t*Math.cos(angle)];
-  const faces = [
-    ...cylinder([0,0,.06], [0,0,1.2], .105, "#8196ad"),
-    ...cylinder([0,0,.8], [0,0,1.02], .15, "#293f58"),
-    ...cylinder(along(.07), along(1.05), .1, "#49c8b7"),
-    ...cylinder(along(.64), along(.85), .145, "#254e59"),
-    ...cylinder([0,-.15,0], [0,.15,0], .19, "#d2deeb"),
-    ...cylinder([0,-.17,0], [0,-.15,0], .105, "#298f87"),
-    ...cylinder(along(1.05), along(1.3), .075, "#a1b5c9"),
-  ].map(face => {
-    const points = face.points.map(project);
-    return {...face, points, depth: points.reduce((s,p) => s+p[2],0)/points.length};
-  }).sort((a,b) => a.depth-b.depth);
+  const angle = (state?.angle || 0)*Math.PI/180, c = Math.cos(angle), s = Math.sin(angle);
+  const faces = [];
+  for (const group of model.groups) {
+    const verts = group.moving ? group.vertices.map(([x, y, z]) => [x*c-z*s, y, x*s+z*c]) : group.vertices;
+    for (const [i, j, k] of group.faces) {
+      const a = verts[i], b = verts[j], d = verts[k];
+      const n = cross(b.map((v, q) => v-a[q]), d.map((v, q) => v-a[q]));
+      const light = Math.abs(n[0]*toward[0]+n[1]*toward[1]+n[2]*toward[2])/(Math.hypot(...n) || 1);
+      const points = [a, b, d].map(project);
+      faces.push({points, color: group.color, light, depth: (points[0][2]+points[1][2]+points[2][2])/3});
+    }
+  }
+  faces.sort((a, b) => a.depth-b.depth);
   for (const face of faces) {
-    const shade = Math.max(.62, Math.min(1.12, .86+face.depth*.16));
+    const shade = .5+.6*face.light;
     const rgb = [1,3,5].map(i => Math.min(255, Math.round(parseInt(face.color.slice(i,i+2),16)*shade)));
-    ctx.fillStyle = `rgb(${rgb.join(",")})`;
-    ctx.beginPath(); face.points.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = ctx.strokeStyle = `rgb(${rgb.join(",")})`;
+    ctx.beginPath(); face.points.forEach((p,i) => i ? ctx.lineTo(p[0],p[1]) : ctx.moveTo(p[0],p[1])); ctx.closePath(); ctx.fill(); ctx.stroke();
   }
   if (state?.target !== null && state?.target !== undefined) {
     const target = state.target*Math.PI/180;
     ctx.lineWidth = 2;
-    line([0,0,0], [Math.sin(target)*1.3,0,-Math.cos(target)*1.3], "#f5bb69", [5,4]);
+    line([0,0,0], [Math.cos(target)*1.4,0,Math.sin(target)*1.4], "#f5bb69", [5,4]);
   }
 }
 

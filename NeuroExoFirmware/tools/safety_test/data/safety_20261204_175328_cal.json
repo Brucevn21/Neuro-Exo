@@ -1,0 +1,296 @@
+[
+ {
+  "name": "home",
+  "ok": true,
+  "note": "",
+  "began": false,
+  "start": -0.08,
+  "off": null,
+  "t": 0,
+  "max": -0.08,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": null,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "calibration 0 to 50",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": -0.08,
+  "off": -0.08,
+  "t": 30.840294965993962,
+  "max": 50.19,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.1,
+  "msgs": [
+   "[Teensy] Command received - Target: 50 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 0.0 to 50.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 24/17/24/18",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 1"
+  ]
+ },
+ {
+  "name": "Calibrated flag matches result",
+  "ok": true,
+  "note": "flag=True"
+ },
+ {
+  "name": "home",
+  "ok": true,
+  "note": "",
+  "began": false,
+  "start": -0.08,
+  "off": null,
+  "t": 0,
+  "max": 0.0,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": null,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "calibration 0 to 50",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": -0.08,
+  "off": -0.08,
+  "t": 30.90027363601257,
+  "max": 50.19,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.1,
+  "msgs": [
+   "[Teensy] Command received - Target: 50 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 0.0 to 50.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 24/17/24/18",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 1"
+  ]
+ },
+ {
+  "name": "Calibrated flag matches result",
+  "ok": true,
+  "note": "flag=True"
+ },
+ {
+  "name": "home",
+  "ok": true,
+  "note": "",
+  "began": false,
+  "start": -0.08,
+  "off": null,
+  "t": 0,
+  "max": -0.08,
+  "min": -0.17,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": null,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "calibration 0 to 80",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": -0.08,
+  "off": -0.08,
+  "t": 46.1403905890038,
+  "max": 80.16,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.09,
+  "msgs": [
+   "[Teensy] Command received - Target: 80 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 0.0 to 80.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 39/32/39/33",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 2"
+  ]
+ },
+ {
+  "name": "Calibrated flag matches result",
+  "ok": true,
+  "note": "flag=True"
+ },
+ {
+  "name": "home",
+  "ok": true,
+  "note": "",
+  "began": false,
+  "start": -0.08,
+  "off": null,
+  "t": 0,
+  "max": -0.08,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": null,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "calibration 0 to 80",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": -0.08,
+  "off": -0.08,
+  "t": 46.1201513470005,
+  "max": 80.07,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.11,
+  "msgs": [
+   "[Teensy] Command received - Target: 80 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 0.0 to 80.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 39/32/39/33",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 1"
+  ]
+ },
+ {
+  "name": "Calibrated flag matches result",
+  "ok": true,
+  "note": "flag=True"
+ },
+ {
+  "name": "home",
+  "ok": true,
+  "note": "",
+  "began": false,
+  "start": -0.08,
+  "off": null,
+  "t": 0,
+  "max": 0.0,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": null,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "calibration 0 to 60",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": -0.08,
+  "off": -0.08,
+  "t": 35.64065573600237,
+  "max": 60.56,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.09,
+  "msgs": [
+   "[Teensy] Command received - Target: 60 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 0.0 to 60.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 29/22/29/23",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 2"
+  ]
+ },
+ {
+  "name": "Calibrated flag matches result",
+  "ok": true,
+  "note": "flag=True"
+ },
+ {
+  "name": "home",
+  "ok": true,
+  "note": "",
+  "began": false,
+  "start": -0.08,
+  "off": null,
+  "t": 0,
+  "max": -0.08,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": null,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "calibration 0 to 60",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": -0.08,
+  "off": -0.08,
+  "t": 35.50011040800018,
+  "max": 60.47,
+  "min": -0.08,
+  "rest": -0.08,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.1,
+  "msgs": [
+   "[Teensy] Command received - Target: 60 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 0.0 to 60.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 29/22/29/23",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 1"
+  ]
+ },
+ {
+  "name": "Calibrated flag matches result",
+  "ok": true,
+  "note": "flag=True"
+ }
+]

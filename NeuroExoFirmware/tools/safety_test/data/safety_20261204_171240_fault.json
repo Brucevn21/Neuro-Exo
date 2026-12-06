@@ -1,0 +1,209 @@
+[
+ {
+  "name": "encoder fault #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.79,
+  "t": 1.4900004719966091,
+  "max": 24.88,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "1",
+  "offdeg": 24.79,
+  "err": 0.17999999999999972,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Encoder re-seeded after repeated jumps (E-stop if a trial was running)"
+  ],
+  "fault_ms": 0.755,
+  "act_ms": 8.270588994491845,
+  "coast": 0.259999999999998
+ },
+ {
+  "name": "encoder fault: new move blocked until Stop",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "encoder fault #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 24.79,
+  "t": 1.4802275209949585,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "1",
+  "offdeg": 24.79,
+  "err": 0.16000000000000014,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Encoder re-seeded after repeated jumps (E-stop if a trial was running)"
+  ],
+  "fault_ms": 0.755,
+  "act_ms": 9.602910999092273,
+  "coast": 0.34999999999999787
+ },
+ {
+  "name": "encoder fault #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.7,
+  "t": 1.4799282390013104,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "1",
+  "offdeg": 24.79,
+  "err": 0.240000000000002,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Encoder re-seeded after repeated jumps (E-stop if a trial was running)"
+  ],
+  "fault_ms": 0.756,
+  "act_ms": 2.2899400064488873,
+  "coast": 0.16999999999999815
+ },
+ {
+  "name": "tracking error (joint stalled) #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 20.57,
+  "t": 3.319696499995189,
+  "max": 20.57,
+  "min": 20.48,
+  "rest": 20.57,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 20.48,
+  "err": 9.899999999999999,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "tracking error: new move blocked until Stop",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "tracking error (joint stalled) #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 20.48,
+  "t": 3.320381876997999,
+  "max": 20.57,
+  "min": 20.48,
+  "rest": 20.48,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 20.48,
+  "err": 9.98,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "tracking error (joint stalled) #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 20.57,
+  "t": 3.300056621999829,
+  "max": 20.57,
+  "min": 20.48,
+  "rest": 20.57,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 20.48,
+  "err": 9.91,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "time limit #1",
+  "ok": true,
+  "note": "expected 6.51 s",
+  "began": true,
+  "start": 20.48,
+  "off": 20.57,
+  "t": 6.470128916989779,
+  "max": 20.57,
+  "min": 20.48,
+  "rest": 20.57,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 20.48,
+  "err": 4.43,
+  "msgs": [
+   "[Teensy] Command received - Target: 25 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - time limit exceeded"
+  ]
+ },
+ {
+  "name": "time limit #2",
+  "ok": true,
+  "note": "expected 6.81 s",
+  "began": true,
+  "start": 20.57,
+  "off": 20.48,
+  "t": 6.8305481869902,
+  "max": 20.57,
+  "min": 20.48,
+  "rest": 20.48,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 20.57,
+  "err": 5.52,
+  "msgs": [
+   "[Teensy] Command received - Target: 26 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - time limit exceeded"
+  ]
+ },
+ {
+  "name": "overcurrent (10 A reading injected)",
+  "ok": false,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 28.92,
+  "t": 2.8604286549962126,
+  "max": 29.01,
+  "min": 20.57,
+  "rest": 28.66,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 29.01,
+  "err": 0.23999999999999844,
+  "msgs": [
+   "[Teensy] Command received - Target: 30 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 1873.968,
+  "act_ms": 1882.884989012382,
+  "coast": 5.710000000000001
+ }
+]

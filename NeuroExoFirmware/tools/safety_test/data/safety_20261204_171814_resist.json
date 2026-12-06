@@ -1,0 +1,26 @@
+[
+ {
+  "name": "calibration sweep",
+  "ok": false,
+  "note": "",
+  "began": true,
+  "start": 10.73,
+  "off": 10.46,
+  "t": 20.56975306100503,
+  "max": 40.08,
+  "min": 10.02,
+  "rest": 10.02,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 10.46,
+  "err": 0.27999999999999936,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration failed - not enough steady motion, run it again",
+   "range 10.7 to 40.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 13/9/13/11",
+   "breakaway excess over moving torque: +dir 0.00 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 1"
+  ]
+ }
+]

@@ -1,0 +1,83 @@
+[
+ {
+  "name": "reject target 81",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "reject target -1",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "fault injection not present",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "Stop mid-move #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 18.64,
+  "off": 22.94,
+  "t": 1.4794539290014654,
+  "max": 22.94,
+  "min": 18.64,
+  "rest": 22.59,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.14999999999999858,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 15.974465000908822,
+  "coast": 0.3500000000000014
+ },
+ {
+  "name": "Stop mid-move #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.79,
+  "t": 1.5002435560018057,
+  "max": 24.79,
+  "min": 20.4,
+  "rest": 24.53,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.14000000000000057,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 34.542259003501385,
+  "coast": 0.16999999999999815
+ },
+ {
+  "name": "normal move completes",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 38.94,
+  "t": 6.200304114987375,
+  "max": 39.03,
+  "min": 20.48,
+  "rest": 38.76,
+  "latched": null,
+  "reason": null,
+  "offdeg": NaN,
+  "err": 0.1600000000000037,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ }
+]

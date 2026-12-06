@@ -8,8 +8,9 @@ int main() {
     uint8_t bytes[MAX_FRAME_SIZE];
     const int angles[] = {-150, -123, -40, 0, 60, 80};
     for (int mode = 0; mode <= 5; ++mode) {
-        const int low = mode <= 1 ? 1 : 0;
-        const int high = mode <= 1 ? 9 : mode == 3 ? 0 : 2;
+        const bool level = mode <= 1;
+        const int low = level ? 1 : 0;
+        const int high = level ? 3 : mode == 3 ? 0 : 2;
         for (int setting = low; setting <= high; ++setting) {
             for (int angle : angles) {
                 ControlPacket command;

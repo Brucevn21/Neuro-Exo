@@ -88,8 +88,9 @@ trial starts; the status line keeps updating so you can see the link is alive.
 
 ## 3D view
 
-The left side of the window is a simple 3D elbow brace: a fixed upper arm, the
-motor hub on the elbow axis, and a forearm that rotates about it. The red dashed
+The left side of the window draws the CAD assembly shared with the arm app
+(`../arm_app/web/arm_model.json`, made by `CAD/step_to_arm_model.py`): the base,
+motor and upper-arm parts stay fixed and the forearm parts rotate about the motor axis. The red dashed
 line is the trial target and the orange line is the moving setpoint. Drag to
 rotate the view and right-drag or scroll to zoom. It follows the same trial
 behavior as the 2D view.

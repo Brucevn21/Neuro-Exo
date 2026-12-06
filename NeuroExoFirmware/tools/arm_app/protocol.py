@@ -57,7 +57,7 @@ class Command:
         if not MIN_ANGLE <= self.target <= MAX_ANGLE:
             raise ValueError(f"Target must be {MIN_ANGLE} to {MAX_ANGLE} degrees")
         if mode in (Mode.ASSISTIVE, Mode.RESISTIVE):
-            valid = 1 <= self.setting <= 9
+            valid = 1 <= self.setting <= 3
         elif mode == Mode.CALIBRATE:
             valid = self.setting == 0
         else:
@@ -100,4 +100,6 @@ def end_reason(sample):
                        (Status.TARGET_REACHED, "target_reached")):
         if sample.status & flag:
             return text
+    if sample.status & Status.COMMAND_TIMEOUT:
+        return "nano_link_lost"
     return "device_stopped"

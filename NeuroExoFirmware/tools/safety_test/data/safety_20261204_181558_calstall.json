@@ -1,0 +1,116 @@
+[
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 30.06,
+  "off": 30.06,
+  "t": 1.4202449840086047,
+  "max": 30.15,
+  "min": 30.06,
+  "rest": 30.06,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 30.15,
+  "err": 9.95,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 30.06,
+  "off": 30.06,
+  "t": 1.4201864530041348,
+  "max": 30.15,
+  "min": 30.06,
+  "rest": 30.06,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 30.06,
+  "err": 9.959999999999997,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 30.06,
+  "off": 30.06,
+  "t": 1.4195369139924878,
+  "max": 30.15,
+  "min": 30.06,
+  "rest": 30.06,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 30.06,
+  "err": 9.95,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 30.06,
+  "off": 30.06,
+  "t": 1.4199811180005781,
+  "max": 30.15,
+  "min": 29.98,
+  "rest": 30.06,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 30.06,
+  "err": 9.95,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 30.06,
+  "off": 30.06,
+  "t": 1.4101036109932465,
+  "max": 30.15,
+  "min": 30.06,
+  "rest": 30.06,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 30.15,
+  "err": 9.91,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 30.06,
+  "off": 30.06,
+  "t": 1.4099363279965473,
+  "max": 30.15,
+  "min": 30.06,
+  "rest": 30.06,
+  "latched": "1",
+  "reason": "0",
+  "offdeg": 30.06,
+  "err": 9.939999999999998,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started"
+  ]
+ }
+]

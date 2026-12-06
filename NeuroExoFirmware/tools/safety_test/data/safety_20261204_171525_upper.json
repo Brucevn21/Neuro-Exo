@@ -1,0 +1,215 @@
+[
+ {
+  "name": "target 80 reached inside limits",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 59.07,
+  "off": 78.93,
+  "t": 6.589727594997385,
+  "max": 79.02,
+  "min": 59.07,
+  "rest": 79.02,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 79.02,
+  "err": 0.009999999999990905,
+  "msgs": [
+   "[Teensy] Command received - Target: 80 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "upper angle stop Slow #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 79.02,
+  "off": 89.92,
+  "t": 3.6300431690033292,
+  "max": 90.09,
+  "min": 79.02,
+  "rest": 90.0,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.0,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "angle stop: new move blocked until Stop",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "upper angle stop Slow #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 80.86,
+  "off": 89.92,
+  "t": 3.009648281004047,
+  "max": 90.0,
+  "min": 80.86,
+  "rest": 90.0,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.01999999999999602,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "upper angle stop Slow #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 80.86,
+  "off": 89.92,
+  "t": 3.0095187880069716,
+  "max": 90.09,
+  "min": 80.86,
+  "rest": 90.0,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.010000000000005116,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": 90.0,
+  "off": 90.0,
+  "t": 0.020291830995120108,
+  "max": 90.0,
+  "min": 89.74,
+  "rest": 89.74,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.1599999999999966,
+  "msgs": [
+   "[Teensy] Command received - Target: 80 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "upper angle stop Medium #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 80.86,
+  "off": 89.92,
+  "t": 1.3103214430011576,
+  "max": 90.18,
+  "min": 80.86,
+  "rest": 90.18,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.12999999999999545,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "upper angle stop Medium #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 80.86,
+  "off": 89.92,
+  "t": 1.3102374159934698,
+  "max": 90.18,
+  "min": 80.86,
+  "rest": 90.18,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.14000000000000057,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "upper angle stop High #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 70.76,
+  "off": 89.92,
+  "t": 1.2900431169982767,
+  "max": 90.53,
+  "min": 70.76,
+  "rest": 90.44,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.25,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "upper angle stop High #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 70.76,
+  "off": 89.92,
+  "t": 1.2895986229996197,
+  "max": 90.53,
+  "min": 70.76,
+  "rest": 90.53,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.21999999999999886,
+  "msgs": [
+   "[Teensy] Command received - Target: 95 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "return inward from past 90",
+  "ok": false,
+  "note": "",
+  "began": true,
+  "start": 90.44,
+  "off": 90.0,
+  "t": 0.1696731709962478,
+  "max": 90.53,
+  "min": 89.92,
+  "rest": 89.92,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 90.0,
+  "err": 0.01999999999999602,
+  "msgs": [
+   "[Teensy] Command received - Target: 75 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 90.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ }
+]

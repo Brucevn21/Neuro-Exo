@@ -1,0 +1,142 @@
+[
+ {
+  "name": "Nano silent mid-move speed 0",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 18.64,
+  "off": 20.92,
+  "t": 0.8300628659926588,
+  "max": 21.1,
+  "min": 18.64,
+  "rest": 20.57,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 21.01,
+  "err": 0.21999999999999886,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - Nano stopped responding"
+  ],
+  "fault_ms": 242.698,
+  "act_ms": 250.18566701328382,
+  "coast": 0.9700000000000024
+ },
+ {
+  "name": "Nano silent mid-move speed 0",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 22.94,
+  "t": 0.830141143000219,
+  "max": 22.94,
+  "min": 20.48,
+  "rest": 22.68,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 22.94,
+  "err": 0.129999999999999,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - Nano stopped responding"
+  ],
+  "fault_ms": 247.787,
+  "act_ms": 255.42240899812896,
+  "coast": 0.870000000000001
+ },
+ {
+  "name": "Nano silent mid-move speed 0",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 22.77,
+  "t": 0.8401260609971359,
+  "max": 22.86,
+  "min": 20.48,
+  "rest": 22.59,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 22.86,
+  "err": 0.23000000000000043,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - Nano stopped responding"
+  ],
+  "fault_ms": 250.911,
+  "act_ms": 258.43336299294606,
+  "coast": 0.879999999999999
+ },
+ {
+  "name": "Nano silent mid-move speed 2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 32.52,
+  "t": 0.8302034700027434,
+  "max": 32.96,
+  "min": 20.48,
+  "rest": 32.52,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 32.61,
+  "err": 0.4399999999999977,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - Nano stopped responding"
+  ],
+  "fault_ms": 242.093,
+  "act_ms": 249.490752001293,
+  "coast": 4.039999999999999
+ },
+ {
+  "name": "Nano silent mid-move speed 2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 32.7,
+  "t": 0.8301644460007083,
+  "max": 33.14,
+  "min": 20.48,
+  "rest": 32.52,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 32.7,
+  "err": 0.4099999999999966,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - Nano stopped responding"
+  ],
+  "fault_ms": 245.37,
+  "act_ms": 253.34694299090188,
+  "coast": 4.219999999999999
+ },
+ {
+  "name": "normal move after Nano timeout",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 38.94,
+  "t": 6.169881520996569,
+  "max": 39.03,
+  "min": 20.48,
+  "rest": 38.76,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 39.03,
+  "err": 0.1700000000000017,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ }
+]

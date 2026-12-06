@@ -57,7 +57,8 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         assets = {"/": ("index.html", "text/html; charset=utf-8"),
                   "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-                  "/style.css": ("style.css", "text/css; charset=utf-8")}
+                  "/style.css": ("style.css", "text/css; charset=utf-8"),
+                  "/arm_model.json": ("arm_model.json", "application/json; charset=utf-8")}
         if path in assets:
             filename, mime = assets[path]
             self.reply(200, (WEB_ROOT / filename).read_bytes(), mime)

@@ -135,7 +135,7 @@ class SimulatedDevice:
                 elif command.mode == Mode.CALIBRATE:
                     speed = 5 if len(self.waypoints) > 2 else 20
                 else:
-                    speed = 10 if command.mode == Mode.RESISTIVE else 1 + command.setting
+                    speed = 10 if command.mode == Mode.RESISTIVE else 5
                 target = self.waypoints[0]
                 self.angle += max(-speed * dt, min(speed * dt, target - self.angle))
                 if abs(self.angle - target) < 0.01:

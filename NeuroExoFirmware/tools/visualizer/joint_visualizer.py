@@ -17,7 +17,9 @@ On Windows, --port would look like "COM5".
 """
 
 import argparse
+import json
 import os
+from pathlib import Path
 import sys
 import time
 
@@ -25,6 +27,7 @@ import matplotlib.pyplot as plt
 import matplotlib.animation as animation
 import numpy as np
 import serial
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from trial_logger import TrialCsvLogger
 
@@ -35,8 +38,21 @@ MIN_PLOT_SECONDS = 5.0  # x-axis span before a trial grows past it
 MODE_NAMES = {0: "Resistive", 1: "Assistive", 2: "Neutral", 3: "Calibrate", 4: "Demo", 5: "Home"}
 SPEED_NAMES = {0: "Slow", 1: "Medium", 2: "High"}
 DEFAULT_LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "telemetry_data")
-ELBOW_AXIS = np.array([0.0, 1.0, 0.0])  # the 3D joint rotates about +y
-UPPER_ARM_DEG = 180.0                   # fixed upper arm, outside the joint's travel
+# CAD assembly shared with the arm app (made by CAD/step_to_arm_model.py): elbow axis along y,
+# forearm along +x at 0 deg, flexion toward +z - the same frame as direction() below.
+MODEL_PATH = Path(__file__).resolve().parents[1] / "arm_app" / "web" / "arm_model.json"
+
+
+def load_model(scale):
+    """Static and moving triangle sets (N x 3 x 3 arrays) and their colors."""
+    model = json.loads(MODEL_PATH.read_text())
+    parts = {True: ([], []), False: ([], [])}
+    for group in model["groups"]:
+        verts = np.array(group["vertices"]) * scale
+        tris, colors = parts[group["moving"]]
+        tris.append(verts[np.array(group["faces"])])
+        colors += [group["color"]] * len(group["faces"])
+    return {moving: (np.concatenate(tris), colors) for moving, (tris, colors) in parts.items()}
 
 
 def parse_args():
@@ -271,27 +287,11 @@ def direction(angle_deg):
     return np.array([np.cos(a), 0.0, np.sin(a)])
 
 
-def cylinder(p0, p1, radius, segments=20):
-    """Surface grid (X, Y, Z) for a cylinder from p0 to p1."""
-    axis = p1 - p0
-    unit = axis / np.linalg.norm(axis)
-    helper = np.array([1.0, 0.0, 0.0]) if abs(unit[1]) > 0.9 else ELBOW_AXIS
-    e1 = np.cross(unit, helper)
-    e1 /= np.linalg.norm(e1)
-    e2 = np.cross(unit, e1)
-    theta = np.linspace(0, 2 * np.pi, segments)
-    ring = radius * (np.outer(e1, np.cos(theta)) + np.outer(e2, np.sin(theta)))  # (3, segments)
-    along = np.array([0.0, 1.0])
-    grid = p0[:, None, None] + axis[:, None, None] * along[None, None, :] + ring[:, :, None]
-    return grid[0], grid[1], grid[2]
-
-
 def main():
     args = parse_args()
     stream, logger = open_stream(args)
     trial = TrialTracker(stream, logger)
     length = args.link_length
-    origin = np.zeros(3)
 
     fig = plt.figure(figsize=(15, 8.5))
     fig.suptitle(f"NeuroExo Joint Live Visualizer ({args.port} @ {args.baud})")
@@ -316,31 +316,27 @@ def main():
     ax3d.set_zlabel("z")
     ax3d.view_init(elev=20, azim=-65)
 
-    hub_half = 0.15 * length
-    ax3d.plot_surface(*cylinder(-hub_half * ELBOW_AXIS, hub_half * ELBOW_AXIS, 0.12 * length),
-                      color="dimgray", alpha=0.9, linewidth=0, edgecolor="none")
-    ax3d.plot_surface(*cylinder(origin, length * direction(UPPER_ARM_DEG), 0.08 * length),
-                      color="silver", alpha=0.8, linewidth=0, edgecolor="none")
+    model = load_model(length)
+    static_tris, static_colors = model[False]
+    ax3d.add_collection3d(Poly3DCollection(static_tris, facecolors=static_colors, linewidths=0, shade=True))
+    forearm_tris, forearm_colors = model[True]
+    forearm_mesh = Poly3DCollection(forearm_tris, facecolors=forearm_colors, linewidths=0, shade=True)
+    ax3d.add_collection3d(forearm_mesh)
     limit_arc = np.array([direction(d) for d in np.linspace(args.min_deg, args.max_deg, 60)])
     limit_arc *= length * 1.05
     ax3d.plot(limit_arc[:, 0], limit_arc[:, 1], limit_arc[:, 2], color="gray", linewidth=1, alpha=0.5)
     (target_ray,) = ax3d.plot([], [], [], "r--", linewidth=1.5, label="Target")
     (setpoint_ray,) = ax3d.plot([], [], [], color="orange", linewidth=1.5, label="Setpoint")
     ax3d.legend(loc="upper left", fontsize=8)
-    forearm = {"surface": None, "hand": None}
 
     def draw_ray(line, angle_deg, scale):
         end = direction(angle_deg) * length * scale
         line.set_data_3d([0, end[0]], [0, end[1]], [0, end[2]])
 
     def draw_forearm(angle_deg):
-        for artist in forearm.values():
-            if artist is not None:
-                artist.remove()
-        end = direction(angle_deg) * length
-        forearm["surface"] = ax3d.plot_surface(*cylinder(origin, end, 0.07 * length), color="tab:blue",
-                                               alpha=0.95, linewidth=0, edgecolor="none")
-        forearm["hand"] = ax3d.scatter(*end, color="navy", s=80, depthshade=False)
+        a = np.radians(angle_deg)
+        rotation = np.array([[np.cos(a), 0, -np.sin(a)], [0, 1, 0], [np.sin(a), 0, np.cos(a)]])
+        forearm_mesh.set_verts(forearm_tris @ rotation.T)
 
     draw_forearm(0.0)
 

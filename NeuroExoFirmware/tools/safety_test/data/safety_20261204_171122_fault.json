@@ -1,0 +1,150 @@
+[
+ {
+  "name": "overspeed #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 24.79,
+  "t": 1.4795091220003087,
+  "max": 24.88,
+  "min": 20.48,
+  "rest": 24.7,
+  "latched": "1",
+  "reason": "2",
+  "offdeg": 24.88,
+  "err": 0.23000000000000043,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 0.455,
+  "act_ms": 4.327044007368386,
+  "coast": 0.08999999999999986
+ },
+ {
+  "name": "overspeed: new move blocked until Stop",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "overspeed #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.7,
+  "t": 1.4795131999999285,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "2",
+  "offdeg": 24.79,
+  "err": 0.240000000000002,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 1.502,
+  "act_ms": 2.994483002112247,
+  "coast": 0.16999999999999815
+ },
+ {
+  "name": "overspeed #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.79,
+  "t": 1.4795410820079269,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "2",
+  "offdeg": 24.79,
+  "err": 0.14000000000000057,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 0.605,
+  "act_ms": 2.376272008405067,
+  "coast": 0.259999999999998
+ },
+ {
+  "name": "invalid number #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.4,
+  "off": 24.61,
+  "t": 1.479641690995777,
+  "max": 24.7,
+  "min": 20.4,
+  "rest": 24.44,
+  "latched": "1",
+  "reason": "1",
+  "offdeg": 24.7,
+  "err": 0.240000000000002,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 1.652,
+  "act_ms": 3.1626390118617564,
+  "coast": 0.16999999999999815
+ },
+ {
+  "name": "invalid number: new move blocked until Stop",
+  "ok": true,
+  "note": ""
+ },
+ {
+  "name": "invalid number #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.7,
+  "t": 1.4795049840031425,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "1",
+  "offdeg": 24.79,
+  "err": 0.240000000000002,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 0.157,
+  "act_ms": 4.0330319898203015,
+  "coast": 0.16999999999999815
+ },
+ {
+  "name": "invalid number #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 24.7,
+  "t": 1.4790606090100482,
+  "max": 24.79,
+  "min": 20.48,
+  "rest": 24.53,
+  "latched": "1",
+  "reason": "1",
+  "offdeg": 24.79,
+  "err": 0.25,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ],
+  "fault_ms": 0.754,
+  "act_ms": 4.67747199581936,
+  "coast": 0.16999999999999815
+ }
+]

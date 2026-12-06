@@ -21,8 +21,11 @@
  *   effort is the PDF's Option B estimate made from the robot's own command:
  *     effort = tau_baseline(angle, direction, speed) - tau_commanded
  *   i.e. how much less torque the robot needs than with the limb relaxed.
- *   Assistive:  speed = creep(level) + effort / ((1 - level) * B), capped and
- *               slowed near the target; sustained resistance aborts the trial.
+ *   Assistive:  bicep workout. The patient can back-drive the joint, so the
+ *               reference is not dragged along when they get ahead: a stiff brake
+ *               (capped at level * assistMaxBrake) holds them to a fixed pace, and
+ *               with no push the arm creeps to the target. Sustained pushing
+ *               against the motion aborts the trial.
  *   Resistive:  fixed speed; the robot adds at most level * resistMaxTorque
  *               beyond the baseline, so resisting harder than that stalls it.
  *   Calibrate:  slow and fast passes to the target and back with the patient
@@ -52,7 +55,6 @@ constexpr float GRAVITY_M_PER_S2 = 9.81f;
 constexpr float DEG_PER_RAD = 57.2957795f;
 constexpr float TWO_PI_F = 6.2831853f;
 constexpr float MIN_LEVEL = 0.1f;
-constexpr float MAX_LEVEL = 0.9f;
 // Effort modes: the joint counts as stuck once the reference has pulled this
 // share of the leash ahead of it (speed-independent, unlike the encoder-derived
 // velocity at creep speeds).
@@ -74,6 +76,10 @@ constexpr float BREAKAWAY_TRAVEL_DEG = 0.18f;
 // velocity spikes on every count.
 constexpr float OVERRUN_LEAD_FRACTION = 0.3f;
 constexpr float OVERRUN_BLEED_SEC = 0.02f;
+// Workout: the arm moving backward this fast means the brake is pulling it back (patient let go).
+constexpr float WORKOUT_RELEASE_RAD_PER_SEC = 3.0f * 0.01745329f;
+constexpr float WORKOUT_FADE_RAD = 1.0f * 0.01745329f;   // forward help fades out over the first degree ahead
+constexpr float WORKOUT_INTEGRAL_BLEED_SEC = 0.2f;       // PID integral fades while the patient is ahead
 // When the joint breaks free after being stuck, the reference is pulled back
 // to this share of the leash ahead of it, so the joint doesn't surge to make up
 // the lag the reference built while it was stuck.
@@ -113,16 +119,13 @@ static inline bool configReady(const ControlConfig &cfg) {
            cfg.trackKpNmPerRad > 0.0f &&
            cfg.trackKiNmPerRadS >= 0.0f &&
            cfg.trackKdNmSPerRad >= 0.0f &&
-           cfg.trackLeashRad > 0.0f &&
+           cfg.trackLeashRad > 0.0f && cfg.workoutPushNm > 0.0f &&
            cfg.refAccelRadPerSec2 > 0.0f &&
            cfg.approachGainPerSec > 0.0f &&
            cfg.effortFilterHz > 0.0f &&
            cfg.effortDeadbandNm >= 0.0f &&
            cfg.creepMinRadPerSec > 0.0f &&
-           cfg.creepMaxRadPerSec >= cfg.creepMinRadPerSec &&
-           cfg.virtualDampingNmSPerRad > 0.0f &&
-           cfg.maxAssistSpeedRadPerSec > cfg.creepMaxRadPerSec &&
-           cfg.maxAssistSpeedRadPerSec < cfg.softVelocityLimitRadPerSec &&
+           cfg.workoutSpeedRadPerSec < cfg.softVelocityLimitRadPerSec &&
            cfg.resistAbortNm > 0.0f &&
            cfg.resistAbortSec > 0.0f &&
            cfg.resistSpeedRadPerSec > 0.0f &&
@@ -211,7 +214,7 @@ public:
         float torqueNm = trackingNm + assistance * gravityCompNm;
 
         const float excessVel = fabsf(vel) - cfg_.softVelocityLimitRadPerSec;
-        if (excessVel > 0.0f) {
+        if (!DISABLE_SAFETIES && excessVel > 0.0f) {
             torqueNm -= cfg_.overspeedDampingNmSPerRad * excessVel * signf(vel);
         }
 
@@ -226,7 +229,7 @@ public:
         reset();
         effortActive_ = mode != AssistMode::Track;
         effortMode_ = mode;
-        level_ = clampf(level, MIN_LEVEL, MAX_LEVEL);
+        level_ = clampf(level, MIN_LEVEL, 1.0f);
         targetRad_ = targetRad;
         travelDir_ = targetRad >= startRad ? 1.0f : -1.0f;
         refRad_ = startRad;
@@ -297,7 +300,21 @@ public:
         if (dir * (refRad_ - endRad) > 0.0f) {
             refRad_ = endRad;
         }
-        refRad_ = clampf(refRad_, angle - cfg_.trackLeashRad, angle + cfg_.trackLeashRad);
+        const bool workout = effortMode_ == AssistMode::PatientAssist;  // bicep workout
+        if (workout) {
+            // The patient can back-drive the joint: don't drag the reference along when they get
+            // ahead, so the PID brakes them back to the pace. If the brake starts pulling the arm
+            // backward (they let go), park the reference where the arm is instead.
+            if (dir * vel < -WORKOUT_RELEASE_RAD_PER_SEC && dir * (refRad_ - angle) < 0.0f) {
+                refRad_ = angle;
+                trackIntegralNm_ = 0.0f;
+            }
+            if (dir * (refRad_ - angle) > cfg_.trackLeashRad) {
+                refRad_ = angle + dir * cfg_.trackLeashRad;
+            }
+        } else {
+            refRad_ = clampf(refRad_, angle - cfg_.trackLeashRad, angle + cfg_.trackLeashRad);
+        }
         bool stuck = dir * (refRad_ - angle) >= STALL_LEAD_FRACTION * cfg_.trackLeashRad;
         if (stuckLatched_ && !stuck) {
             // Just broke free: drop the lag so the joint doesn't race to catch up.
@@ -326,11 +343,25 @@ public:
         const float errorRad = refRad_ - angle;
         const float integralStep = cfg_.trackKiNmPerRadS * errorRad * dt;
         trackIntegralNm_ = clampf(trackIntegralNm_ + integralStep, -cfg_.maxTorqueNm, cfg_.maxTorqueNm);
-        if (leadRad < -OVERRUN_LEAD_FRACTION * cfg_.trackLeashRad) {
+        if (!workout && leadRad < -OVERRUN_LEAD_FRACTION * cfg_.trackLeashRad) {
             trackIntegralNm_ *= 1.0f - dt / OVERRUN_BLEED_SEC;
         }
         float torqueNm = dir * feedforwardNm + cfg_.trackKpNmPerRad * errorRad +
                          cfg_.trackKdNmSPerRad * (dir * refSpeed_ - vel) + trackIntegralNm_;
+
+        // Workout, patient ahead of the pace: fade the forward help out and brake them with a stiff
+        // spring capped at level x the motor's max torque. Continuous at lead 0, so no chatter.
+        if (workout && leadRad < 0.0f) {
+            trackIntegralNm_ -= integralStep;
+            trackIntegralNm_ *= 1.0f - dt / WORKOUT_INTEGRAL_BLEED_SEC;
+            const float fade = clampf(1.0f + leadRad / WORKOUT_FADE_RAD, 0.0f, 1.0f);
+            const float brakeNm = cfg_.workoutBrakeKpNmPerRad * -leadRad;
+            torqueNm = dir * (fade * feedforwardNm - brakeNm) +
+                       cfg_.trackKdNmSPerRad * (dir * refSpeed_ - vel) + trackIntegralNm_;
+        }
+        if (workout && dir * torqueNm < -level_ * cfg_.workoutMaxBrakeNm) {
+            torqueNm = -dir * level_ * cfg_.workoutMaxBrakeNm;
+        }
 
         // Resistive: push at most level x resistMaxTorque beyond what the relaxed limb needs.
         if (effortMode_ == AssistMode::PatientResist) {
@@ -355,14 +386,20 @@ public:
 
         // Pick the reference speed for the next tick.
         const float remainingRad = fmaxf(0.0f, dir * (endRad - angle));
-        const float creep = creepFor(level_);
         float desiredSpeed;
         if (effortMode_ == AssistMode::PatientAssist) {
-            const float help = fmaxf(0.0f, effortNm_ - cfg_.effortDeadbandNm);
-            desiredSpeed = creep + help / ((1.0f - level_) * cfg_.virtualDampingNmSPerRad);
-            desiredSpeed = fminf(desiredSpeed, cfg_.maxAssistSpeedRadPerSec);
-            desiredSpeed = fminf(desiredSpeed, fmaxf(creep, cfg_.approachGainPerSec * remainingRad));
-
+            // Bicep workout: pushing workoutPushNm reaches the pace; the reference never goes faster,
+            // so any extra push is braked (up to level x workoutMaxBrakeNm). No push -> creep to the target.
+            const float pace = cfg_.workoutSpeedRadPerSec;
+            const float share = clampf(effortNm_ / cfg_.workoutPushNm, 0.0f, 1.0f);
+            desiredSpeed = cfg_.creepMinRadPerSec + share * (pace - cfg_.creepMinRadPerSec);
+            desiredSpeed = fminf(desiredSpeed, fmaxf(cfg_.creepMinRadPerSec, cfg_.approachGainPerSec * remainingRad));
+        } else {
+            const float travelSpeed = calibrating ? passSpeed : cfg_.resistSpeedRadPerSec;
+            desiredSpeed = fminf(travelSpeed, fmaxf(cfg_.creepMinRadPerSec, cfg_.approachGainPerSec * remainingRad));
+        }
+        // Assistive: pushing against the motion for a while aborts the trial.
+        if (effortMode_ == AssistMode::PatientAssist) {
             if (effortNm_ < -cfg_.resistAbortNm) {
                 if (++resistTicks_ * dt >= cfg_.resistAbortSec) {
                     out.patientResisting = true;
@@ -370,9 +407,6 @@ public:
             } else {
                 resistTicks_ = 0;
             }
-        } else {
-            const float travelSpeed = calibrating ? passSpeed : cfg_.resistSpeedRadPerSec;
-            desiredSpeed = fminf(travelSpeed, fmaxf(cfg_.creepMinRadPerSec, cfg_.approachGainPerSec * remainingRad));
         }
         if (stuck) {
             // Don't speed up until the joint is actually moving again.
@@ -410,10 +444,6 @@ public:
         return currentA;
     }
 
-    float creepFor(float level) const {
-        const float t = (clampf(level, MIN_LEVEL, MAX_LEVEL) - MIN_LEVEL) / (MAX_LEVEL - MIN_LEVEL);
-        return cfg_.creepMinRadPerSec + t * (cfg_.creepMaxRadPerSec - cfg_.creepMinRadPerSec);
-    }
 
 private:
     float jointTorquePerAmp() const {
@@ -435,11 +465,11 @@ private:
             trip(EstopReason::InvalidInput);
             return false;
         }
-        if (fabsf(in.velocityRadPerSec) > cfg_.hardVelocityLimitRadPerSec) {
+        if (!DISABLE_SAFETIES && fabsf(in.velocityRadPerSec) > cfg_.hardVelocityLimitRadPerSec) {
             trip(EstopReason::Overspeed);
             return false;
         }
-        if (fabsf(in.measuredCurrentA) > cfg_.overcurrentTripA) {
+        if (!DISABLE_SAFETIES && fabsf(in.measuredCurrentA) > cfg_.overcurrentTripA) {
             if (++overcurrentCount_ >= cfg_.overcurrentTicks) {
                 trip(EstopReason::Overcurrent);
                 return false;
@@ -540,7 +570,6 @@ float ControlAlgorithm_UpdateEffort(const NeuroExoControl::ControlInput &in,
 float ControlAlgorithm_MinTrialSpeedRadPerSec(NeuroExoControl::AssistMode mode, float level) {
     const NeuroExoControl::ControlConfig &cfg = gArmAssistController.config();
     switch (mode) {
-        case NeuroExoControl::AssistMode::PatientAssist: return gArmAssistController.creepFor(level);
         case NeuroExoControl::AssistMode::PatientResist: return cfg.resistSpeedRadPerSec;
         case NeuroExoControl::AssistMode::Calibrate:     return cfg.calSlowRadPerSec;
         default:                                         return cfg.creepMinRadPerSec;

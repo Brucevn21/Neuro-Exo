@@ -21,7 +21,7 @@ from server import MobileServer
 class ProtocolTests(unittest.TestCase):
     def test_documented_command_vectors(self):
         for command, expected in [
-            (Command(Mode.ASSISTIVE, 5, -123), "02 10 04 01 05 FF 85 82 03"),
+            (Command(Mode.ASSISTIVE, 2, -123), "02 10 04 01 02 FF 85 94 03"),
             (Command(Mode.HOME, 1, 0), "02 10 04 05 01 00 00 34 03"),
             (Command(Mode.DEMO, 2, 0), "02 10 04 04 02 00 00 9F 03"),
             (Command(Mode.CALIBRATE, 0, -40), "02 10 04 03 00 FF D8 FA 03"),
@@ -30,7 +30,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(STOP_FRAME, bytes.fromhex("02 12 00 7D 03"))
 
     def test_invalid_settings_and_angles_are_rejected(self):
-        for command in (Command(Mode.ASSISTIVE, 0, 60), Command(Mode.RESISTIVE, 10, 60),
+        for command in (Command(Mode.ASSISTIVE, 0, 60), Command(Mode.RESISTIVE, 4, 60),
                         Command(Mode.NEUTRAL, 3, 60), Command(Mode.HOME, 1, 81),
                         Command(Mode.NEUTRAL, 1, -151), Command(Mode.ASSISTIVE, True, 60),
                         Command(Mode.NEUTRAL, 1, 12.5)):
@@ -98,6 +98,79 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "Fresh"):
             await self.controller.start("neutral", 0, 60)
         self.device.start.assert_not_awaited()
+
+    async def test_calibration_result_is_reported(self):
+        for status, result, text in (
+                (Status.CALIBRATED, "calibration_complete", "Calibration complete"),
+                (Status(0), "calibration_failed", "not steady"),
+                (Status.COMMAND_TIMEOUT, "nano_link_lost", "lost contact"),
+                (Status.TRIAL_TIMEOUT, "trial_timeout", "motor power")):
+            await self.controller.start("calibrate", 0, 60)
+            self.controller.on_sample(self.active())
+            self.controller.on_sample(Telemetry(0, 0, status, 0))
+            self.assertEqual(self.controller.trials[0]["result"], result)
+            self.assertIn(text, self.controller.message)
+        # Other modes keep their own wording, even while the arm stays calibrated.
+        await self.controller.start("neutral", 0, 60)
+        self.controller.on_sample(self.active(extra=Status.CALIBRATED))
+        self.controller.on_sample(Telemetry(0, 0, Status.CALIBRATED, 0))
+        self.assertEqual(self.controller.trials[0]["result"], "device_stopped")
+        # Stopping a sweep is the operator's stop, not a failed calibration.
+        await self.controller.start("calibrate", 0, 60)
+        self.controller.on_sample(self.active())
+        await self.controller.stop()
+        self.controller.on_sample(self.idle)
+        self.assertEqual(self.controller.trials[0]["result"], "operator_stop")
+
+    async def test_calibrate_homes_first(self):
+        self.controller.on_sample(Telemetry(30, 0, Status(0), 0))
+        await self.controller.start("calibrate", 0, 60)
+        self.assertEqual(self.device.start.await_args.args[0].mode, Mode.HOME)
+        self.controller.on_sample(self.active(15))
+        self.controller.on_sample(Telemetry(1, 0, Status.TARGET_REACHED, 0))
+        await asyncio.sleep(0)
+        sent = self.device.start.await_args.args[0]
+        self.assertEqual((sent.mode, sent.target), (Mode.CALIBRATE, 60))
+        self.assertEqual(self.controller.trials[0]["result"], "target_reached")
+        self.controller.on_sample(self.active(5))
+        self.controller.on_sample(Telemetry(1, 0, Status.CALIBRATED, 0))
+        self.assertEqual(self.controller.cal_range, (1, 60))
+        # Stop during homing cancels the calibration.
+        self.device.start.reset_mock()
+        self.controller.on_sample(Telemetry(30, 0, Status.CALIBRATED, 0))
+        await self.controller.start("calibrate", 0, 60)
+        self.controller.on_sample(self.active(20))
+        await self.controller.stop()
+        self.controller.on_sample(Telemetry(20, 0, Status.CALIBRATED, 0))
+        await asyncio.sleep(0)
+        self.device.start.assert_awaited_once()
+        self.assertIsNone(self.controller.after_home)
+        # Already at 0 deg: calibrate straight away.
+        self.device.start.reset_mock()
+        self.controller.on_sample(Telemetry(0, 0, Status.CALIBRATED, 0))
+        await self.controller.start("calibrate", 0, 60)
+        self.assertEqual(self.device.start.await_args.args[0].mode, Mode.CALIBRATE)
+
+    async def test_trial_outside_calibrated_range_is_explained(self):
+        self.controller.on_sample(Telemetry(8, 0, Status(0), 0))
+        await self.controller.start("calibrate", 0, 61, home_first=False)
+        self.controller.on_sample(self.active(8))
+        self.controller.on_sample(Telemetry(8, 0, Status.CALIBRATED, 0))
+        self.assertEqual(self.controller.cal_range, (8, 61))
+        self.controller.on_sample(Telemetry(2, 0, Status.CALIBRATED, 0))
+        self.device.start.reset_mock()
+        with self.assertRaisesRegex(ValueError, "8° to 61°"):
+            await self.controller.start("resistive", 3, 55)
+        with self.assertRaisesRegex(ValueError, "8° to 61°"):
+            await self.controller.start("assistive", 3, 70)
+        self.device.start.assert_not_awaited()
+        self.controller.on_sample(Telemetry(13, 0, Status.CALIBRATED, 0))
+        await self.controller.start("resistive", 3, 55)
+        self.device.start.assert_awaited_once()
+        # A Teensy reset drops the calibration, and the remembered range with it.
+        self.controller.on_sample(self.active(13, Status.CALIBRATED))
+        self.controller.on_sample(Telemetry(13, 0, Status(0), 0))
+        self.assertIsNone(self.controller.cal_range)
 
     async def test_storage_failure_prevents_start(self):
         with patch("controller.tempfile.TemporaryFile", side_effect=OSError("disk full")):
@@ -202,7 +275,7 @@ class SimulatorTests(unittest.IsolatedAsyncioTestCase):
         device = SimulatedDevice(samples.append, lambda: None)
         await device.connect()
         try:
-            await device.start(Command(Mode.ASSISTIVE, 5, 60))
+            await device.start(Command(Mode.ASSISTIVE, 2, 60))
             self.assertFalse(device.status & Status.ACTIVE)
             await device.start(Command(Mode.CALIBRATE, 0, 60))
             self.assertEqual(device.waypoints, [60, 0, 60, 0])
@@ -210,13 +283,13 @@ class SimulatorTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(device.calibration_range)
             device.calibration_range = (0, 60)
             device.status |= Status.CALIBRATED
-            await device.start(Command(Mode.ASSISTIVE, 9, 60))
+            await device.start(Command(Mode.ASSISTIVE, 3, 60))
             self.assertTrue(device.status & Status.ACTIVE)
             await asyncio.sleep(.03)
             self.assertGreater(device.angle, 0)
             await device.stop()
             self.assertFalse(samples[-1].active)
-            await device.start(Command(Mode.ASSISTIVE, 5, -40))
+            await device.start(Command(Mode.ASSISTIVE, 2, -40))
             self.assertFalse(device.status & Status.ACTIVE)
             await device.start(Command(Mode.DEMO, 0, 0))
             self.assertEqual(device.waypoints, [0, 70, 0])

@@ -48,7 +48,7 @@ The device chain is:
 
 ```text
 Windows desktop UI ─┐
-                   ├─ Python controller ─ BLE ─ Nano 33 BLE ─ I2C ─ Teensy
+                   ├─ Python controller ─ BLE ─ Nano 33 BLE ─ BitBus ─ Teensy
 Phone browser ──────┘
        local Wi-Fi
 ```
@@ -71,20 +71,22 @@ value; it is not a validated current measurement in that configuration.
 | --- | --- |
 | Mode | Assistive, Resistive, or Neutral. |
 | Target angle | Whole encoder degrees from −150° to 80°, matching current firmware limits. |
-| Assistance / resistance | 10–90% in 10% steps, mapped to firmware levels 1–9. Applied to the next trial; settings are locked during motion. |
+| Assistive (bicep workout) | Fixed-pace curl toward the target. With no push the arm creeps at 1°/s; a push of about 1 N·m brings it up to full pace (5°/s). If the patient gets ahead of that pace the motor brakes them (about 5 N·m per degree ahead), capped at 0.6 / 3 / 6 N·m for Low / Medium / High: below the cap the pace is held, above it the patient moves faster against that steady load. It never pulls the arm back when they let go. Pushing against the motion aborts the trial. Needs calibration. |
+| Assistance / resistance | Low / Medium / High, mapped to firmware levels 1–3: Resistive pushes against the patient with up to 10 % / 50 % / 100 % of the motor's maximum torque; Assistive brakes with up to 0.6 / 3 / 6 N·m (see above). Applied to the next trial; settings are locked during motion. |
 | Speed | Slow / Medium / High for Neutral, Demo, and Home (3 / 7 / 15° per second). |
 | Start trial | Sends one command. Recording begins when active motion is reported, not when the button is clicked. |
 | End trial & save | Sends Stop and retains the CSV with result `operator_ended`. |
 | STOP | Sends Stop immediately, without waiting for a CSV export or a start request. Also clears the firmware's latched fault. Data is retained with result `operator_stop`. |
 | Demo | Commands the actual 0° → 70° → 0° hardware sweep, moving to 0° first if needed. Intended for demonstrating the device with no one attached. |
 | Home | Commands a move to 0°. |
-| Calibrate to target | Runs the firmware's relaxed-arm calibration from the current position to the selected target and back twice. Range must be at least 10°. |
+| Calibrate to target | Homes the arm to 0° first (skipped if already there; Stop or a failed home cancels the calibration), then runs the firmware's relaxed-arm calibration from 0° to the selected target and back twice. Range must be at least 10°; below about 50° the fast passes are too short and it usually fails. The app reports `Calibration complete` or `Calibration failed` with the reason. |
 | Export CSV | Desktop: select a saved trial and choose a destination. Phone: tap the trial's export button to download its CSV. |
 
 Assistive and Resistive require calibration covering the whole trial range.
-The app can check the `Calibrated` bit, but **Bluetooth telemetry does not
-report calibration bounds**. Firmware remains the authority for range
-coverage. If a start is not confirmed within 3 seconds, the app requests Stop
+Bluetooth telemetry does not report calibration bounds, so the app remembers
+the range of the last calibration it ran to completion and refuses a trial
+outside it with a message naming that range. Firmware remains the authority
+for range coverage (for example after a calibration run before the app opened). If a start is not confirmed within 3 seconds, the app requests Stop
 and reports the failure. Recalibrate after a Teensy reset.
 
 Automatic completion, safety faults, timeouts, and patient resistance retain
@@ -103,10 +105,12 @@ session; a second simultaneous start is rejected by the controller.
 
 ## 3D view
 
-The 3D arm is a schematic fixed upper arm, elbow motor hub, moving forearm,
-brace cuffs, and hand. It follows encoder angles continuously, including idle
-telemetry. Zero degrees is drawn as a straight elbow; this is a visual
-convention, not an anatomical or CAD calibration.
+The 3D arm is the CAD assembly (`CAD/Neuro-Exo Arm Assembly.step`), simplified
+to `web/arm_model.json`: the base, motor and upper-arm parts stay fixed and the
+forearm parts rotate about the motor axis. It follows encoder angles
+continuously, including idle telemetry; 0° is the CAD pose (arm straight).
+After changing the CAD, export a new STEP from Fusion 360 over the old one and
+run `CAD/step_to_arm_model.py` (see its header) to regenerate the model.
 
 Drag to orbit; mouse wheel zooms. On a phone, drag with one finger and use
 **Reset view** to return to the default camera. The dashed amber line shows

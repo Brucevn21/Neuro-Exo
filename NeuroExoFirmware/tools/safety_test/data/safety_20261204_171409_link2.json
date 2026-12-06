@@ -1,0 +1,140 @@
+[
+ {
+  "name": "normal disconnect #1",
+  "ok": false,
+  "note": "Nano saw loss after 2264 ms, Teensy Stop 2 ms later",
+  "began": true,
+  "start": 20.48,
+  "off": 31.56,
+  "t": 3.7500581170024816,
+  "max": 31.56,
+  "min": 20.48,
+  "rest": 31.38,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 31.56,
+  "err": 0.19000000000000128,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 2275.425963001908,
+  "coast": 6.859999999999999
+ },
+ {
+  "name": "normal disconnect #2",
+  "ok": false,
+  "note": "Nano saw loss after 1795 ms, Teensy Stop 1 ms later",
+  "began": true,
+  "start": 20.48,
+  "off": 30.24,
+  "t": 3.279983551998157,
+  "max": 30.33,
+  "min": 20.48,
+  "rest": 29.98,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 30.24,
+  "err": 0.10000000000000142,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 1798.5709760105237,
+  "coast": 5.629999999999999
+ },
+ {
+  "name": "normal disconnect #3",
+  "ok": false,
+  "note": "Nano saw loss after 2193 ms, Teensy Stop 1 ms later",
+  "began": true,
+  "start": 20.48,
+  "off": 31.29,
+  "t": 3.6701506380049977,
+  "max": 31.38,
+  "min": 20.48,
+  "rest": 31.21,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 31.29,
+  "err": 0.22000000000000242,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 2196.3084360031644,
+  "coast": 6.68
+ },
+ {
+  "name": "radio cut #1",
+  "ok": true,
+  "note": "Nano saw loss after 52 ms, Teensy Stop -0 ms later",
+  "began": true,
+  "start": 20.48,
+  "off": 24.88,
+  "t": 1.5435817500110716,
+  "max": 24.97,
+  "min": 20.48,
+  "rest": 24.79,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.88,
+  "err": 0.1999999999999993,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 51.89344800601248,
+  "coast": 0.17999999999999972
+ },
+ {
+  "name": "radio cut #2",
+  "ok": true,
+  "note": "Nano saw loss after 46 ms, Teensy Stop -0 ms later",
+  "began": true,
+  "start": 20.48,
+  "off": 24.88,
+  "t": 1.5338423320063157,
+  "max": 24.97,
+  "min": 20.48,
+  "rest": 24.88,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.88,
+  "err": 0.23000000000000043,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 45.50121599459089,
+  "coast": 0.08999999999999986
+ },
+ {
+  "name": "radio cut #3",
+  "ok": true,
+  "note": "Nano saw loss after 41 ms, Teensy Stop 1 ms later",
+  "began": true,
+  "start": 20.48,
+  "off": 24.88,
+  "t": 1.5302352599974256,
+  "max": 24.97,
+  "min": 20.48,
+  "rest": 24.79,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 24.88,
+  "err": 0.21000000000000085,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 49.974736000876874,
+  "coast": 0.17999999999999972
+ }
+]

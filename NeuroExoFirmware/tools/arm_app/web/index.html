@@ -26,10 +26,9 @@
       <section class="controls card" aria-label="Trial controls">
         <div class="section-label">SESSION CONTROL<span id="calibration">Not calibrated</span></div>
         <h2>Set the next movement</h2>
-        <label>Mode<select id="mode"><option value="assistive">Assistive</option><option value="resistive">Resistive</option><option value="neutral">Neutral</option></select></label>
+        <label>Mode<select id="mode"><option value="assistive">Assistive (bicep workout)</option><option value="resistive">Resistive</option><option value="neutral">Neutral</option></select></label>
         <label>Target angle <span>−150° to 80°</span><div class="unit-input"><input id="target" type="number" min="-150" max="80" step="1" value="60"><span>degrees</span></div></label>
-        <div class="level-title"><label id="level-label" for="level">Assistance</label><strong id="level-value">50%</strong></div>
-        <input id="level" type="range" min="1" max="9" step="1" value="5"><div class="range-labels"><span>10%</span><span>90%</span></div>
+        <label><span id="level-label">Resistance</span><select id="level"><option value="1">Low</option><option value="2" selected>Medium</option><option value="3">High</option></select></label>
         <p class="hint">Applied when the next trial starts.</p>
         <label>Speed <span>Neutral · Demo · Home</span><select id="speed"><option value="0">Slow · 3°/s</option><option value="1">Medium · 7°/s</option><option value="2">High · 15°/s</option></select></label>
         <div class="trial-buttons"><button id="start" class="primary" disabled>Start trial <span>↗</span></button><button id="end" disabled>End trial &amp; save</button></div>

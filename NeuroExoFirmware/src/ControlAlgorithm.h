@@ -1,6 +1,12 @@
 #ifndef __CONTROL_ALGORITHM_H__
 #define __CONTROL_ALGORITHM_H__
 
+// Bench testing only (-D DISABLE_SAFETIES=1 in platformio.ini): turns off every
+// angle, tracking, speed, current, encoder and time safety. Never with a patient.
+#ifndef DISABLE_SAFETIES
+#define DISABLE_SAFETIES 0
+#endif
+
 #include <stdbool.h>
 
 namespace NeuroExoControl {
@@ -27,8 +33,8 @@ enum class EstopReason {
 // always does the moving: it follows a moving reference whose speed the mode
 // sets, and reads patient effort as the relaxed baseline torque (from the
 // calibration sweep) minus the torque it is commanding.
-//   PatientAssist (Assistive): speed = creep + effort / ((1 - level) * B), so
-//     the same push moves the arm faster at higher assistance levels.
+//   PatientAssist (Assistive): bicep workout at a fixed pace; pushing ahead of
+//     it is braked with up to level * workoutMaxBrake, no push creeps to the target.
 //   PatientResist (Resistive): robot moves at a fixed speed while the patient
 //     pushes against it, adding at most level * resistMaxTorque beyond the
 //     baseline; resisting harder than that stalls the arm.
@@ -93,16 +99,16 @@ struct ControlConfig {
     float approachGainPerSec = 0.0f;         // speed <= gain x remaining distance near the end
     float effortFilterHz = 0.0f;             // low-pass on the patient effort estimate
     float effortDeadbandNm = 0.0f;           // effort below this doesn't change speed
-    // Assistive: speed = creep + effort / ((1 - level) * virtualDamping).
-    float creepMinRadPerSec = 0.0f;          // creep at level 1 (10 %)
-    float creepMaxRadPerSec = 0.0f;          // creep at level 9 (90 %)
-    float virtualDampingNmSPerRad = 0.0f;
-    float maxAssistSpeedRadPerSec = 0.0f;
+    float creepMinRadPerSec = 0.0f;          // slowest reference speed (Assistive with no push)
     float resistAbortNm = 0.0f;              // effort below -resistAbortNm ...
     float resistAbortSec = 0.0f;             // ... for this long aborts an Assistive trial
     // Resistive: fixed speed, robot adds at most level x resistMaxTorque beyond the baseline.
     float resistSpeedRadPerSec = 0.0f;
     float resistMaxTorqueNm = 0.0f;
+    float workoutSpeedRadPerSec = 0.0f;      // Assistive (bicep workout) full pace (every level)
+    float workoutPushNm = 0.0f;              // Assistive (bicep workout): patient effort that reaches full pace
+    float workoutBrakeKpNmPerRad = 0.0f;     // Assistive (bicep workout): brake per rad the patient is ahead of the pace
+    float workoutMaxBrakeNm = 0.0f;          // Assistive (bicep workout): brake cap at High (level 1.0)
     // Calibration sweep speeds.
     float calSlowRadPerSec = 0.0f;
     float calFastRadPerSec = 0.0f;
@@ -150,7 +156,7 @@ void ControlAlgorithm_Reset();
 
 // Patient-driven trials and the calibration sweep. Begin resets the controller
 // (Calibrate also clears the stored baseline); then call UpdateEffort every
-// control tick instead of ControlAlgorithm_Update. level is 0.1..0.9.
+// control tick instead of ControlAlgorithm_Update. level is 0.1 (Low), 0.5 (Medium) or 1.0 (High).
 void ControlAlgorithm_BeginEffortTrial(NeuroExoControl::AssistMode mode, float startRad,
                                        float targetRad, float level);
 float ControlAlgorithm_UpdateEffort(const NeuroExoControl::ControlInput &in,

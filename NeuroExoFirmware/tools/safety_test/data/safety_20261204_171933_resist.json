@@ -1,0 +1,118 @@
+[
+ {
+  "name": "calibration sweep",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 10.02,
+  "off": 9.5,
+  "t": 32.03999005899823,
+  "max": 60.39,
+  "min": 9.5,
+  "rest": 9.5,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 9.5,
+  "err": 0.5399999999999991,
+  "msgs": [
+   "[Teensy] Command received - Target: 60 deg | Mode: 3 | Setting: 0",
+   "[Teensy] Calibration started - keep the arm relaxed",
+   "[Teensy] Calibration complete",
+   "range 10.0 to 60.0 deg | measured 2-deg bins +slow/+fast/-slow/-fast: 24/19/24/20",
+   "breakaway excess over moving torque: +dir 0.18 N*m, -dir 0.00 N*m (large values mean stick-slip lurches)",
+   "jams mid-pass: 0"
+  ]
+ },
+ {
+  "name": "Assistive reaches target (1.5 deg tolerance)",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 10.82,
+  "off": 34.46,
+  "t": 7.739877247993718,
+  "max": 34.55,
+  "min": 10.82,
+  "rest": 34.28,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 34.55,
+  "err": 0.01999999999999602,
+  "msgs": [
+   "[Teensy] Command received - Target: 36 deg | Mode: 1 | Setting: 5",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "patient resisting #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 12.31,
+  "off": 18.99,
+  "t": 2.5405376450071344,
+  "max": 19.08,
+  "min": 12.4,
+  "rest": 18.64,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 18.99,
+  "err": 1.5300000000000011,
+  "msgs": [
+   "[Teensy] Command received - Target: 36 deg | Mode: 1 | Setting: 5",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - patient pushing against the motion"
+  ],
+  "fault_ms": 788.098,
+  "act_ms": 788.4218269900884,
+  "coast": 0.9699999999999989
+ },
+ {
+  "name": "patient resisting #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 12.31,
+  "off": 18.99,
+  "t": 2.5295913519948954,
+  "max": 19.17,
+  "min": 12.31,
+  "rest": 18.64,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 19.08,
+  "err": 1.5500000000000007,
+  "msgs": [
+   "[Teensy] Command received - Target: 36 deg | Mode: 1 | Setting: 5",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - patient pushing against the motion"
+  ],
+  "fault_ms": 793.365,
+  "act_ms": 795.9201159974327,
+  "coast": 1.1500000000000021
+ },
+ {
+  "name": "patient resisting #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 11.78,
+  "off": 18.99,
+  "t": 2.739645934008877,
+  "max": 19.08,
+  "min": 11.78,
+  "rest": 18.64,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 19.08,
+  "err": 1.5400000000000027,
+  "msgs": [
+   "[Teensy] Command received - Target: 36 deg | Mode: 1 | Setting: 5",
+   "[Teensy] Trial started",
+   "[Teensy] Trial aborted - patient pushing against the motion"
+  ],
+  "fault_ms": 801.202,
+  "act_ms": 807.5867630104767,
+  "coast": 1.0599999999999987
+ }
+]

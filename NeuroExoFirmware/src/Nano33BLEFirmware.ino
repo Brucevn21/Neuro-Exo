@@ -1,6 +1,6 @@
 #include <ArduinoBLE.h>
-#include <Wire.h>
 #include "commProtocol.h"
+#include <Wire.h>
 
 using namespace NeuroExoProtocol;
 
@@ -12,7 +12,7 @@ using namespace NeuroExoProtocol;
 // polling and PMS keep running so the radio/CPU load stays realistic.
 // Counters reset on connect; a final summary prints on disconnect.
 #ifndef BLE_PACKET_TEST
-#define BLE_PACKET_TEST 1
+#define BLE_PACKET_TEST 0  // normal operation: forward commands to the Teensy
 #endif
 #ifndef BLE_PACKET_TEST_RX_ONLY
 #define BLE_PACKET_TEST_RX_ONLY 0
@@ -21,14 +21,28 @@ using namespace NeuroExoProtocol;
 #error "RX-only firmware requires BLE_PACKET_TEST=1"
 #endif
 
+// --- BLE loop test mode (no Teensy needed) ---
+// Once the central subscribes to telemetry, the Nano sends LOOP_TEST_FRAMES
+// synthetic telemetry frames at 50 Hz with currentAngleDeg = 1, 2, 3, ... so the
+// receiver can count loss. Control/stop frames are printed but NOT forwarded.
+#define BLE_LOOP_TEST 0
+const uint16_t LOOP_TEST_FRAMES = 3000; // 60 s at 50 Hz
+uint16_t loopTestSent = 0;
+uint16_t loopTestNotifyFailed = 0;
+bool loopTestDone = false;
+
 // This Nano 33 BLE plays two roles:
-//  1. Mediator: BLE peripheral toward the BeagleBone Black (BLE central) <-> I2C
-//     master toward the Teensy 4.1 motor controller.
+//  1. Mediator: BLE peripheral toward the BeagleBone Black (BLE central) <->
+//     I2C master toward the Teensy 4.1 motor controller.
 //  2. PMS: under-voltage protection for the shared power rail (relay cutoff).
+// I2C to the Teensy: A4 = SDA (Teensy 18), A5 = SCL (Teensy 19).
 const int SLAVE_ADDR = 0x08;
-const unsigned long TELEMETRY_INTERVAL_MS = 20; // 50 Hz telemetry to the BeagleBone Black
+const unsigned long TELEMETRY_INTERVAL_MS = 10; // 100 Hz: halves the return-path wait for a fresh sample
 
 // Command characteristic: BeagleBone Black -> Nano, framed control packet.
+#ifndef LATENCY_LOG
+#define LATENCY_LOG 0   // 1: print "LAT,<stage>,<seq>" lines for tools/latency_test
+#endif
 BLEService jointService("180C");
 BLECharacteristic commandChar("2A56", BLEWrite | BLEWriteWithoutResponse, MAX_FRAME_SIZE);
 // Telemetry characteristic: Nano -> BeagleBone Black, framed telemetry packet.
@@ -392,6 +406,8 @@ void setup() {
   BLE.addService(jointService);
 #if BLE_PACKET_TEST
   commandChar.setEventHandler(BLEWritten, onTestCommandWritten);
+#else
+  commandChar.setEventHandler(BLEWritten, onCommandWritten);
 #endif
   BLE.advertise();
 
@@ -447,9 +463,58 @@ void pollTeensyTelemetry() {
     return;
   }
 
+#if LATENCY_LOG
+  Serial.print("LAT,nano_tel_rx,");
+  Serial.println(telemetry.patientEffortCentiNm);
+#endif
   uint8_t encoded[MAX_FRAME_SIZE];
   uint8_t length = encodeTelemetryFrame(telemetry, encoded);
   telemetryChar.writeValue(encoded, length);
+#if LATENCY_LOG
+  Serial.print("LAT,nano_tel_notify,");
+  Serial.println(telemetry.patientEffortCentiNm);
+#endif
+}
+
+// Called by BLE.poll() once per write. Polling commandChar.written() saw only the latest value, so two
+// writes landing in one connection event (a Stop then a move) silently lost the first.
+void onCommandWritten(BLEDevice, BLECharacteristic characteristic) {
+  const int len = characteristic.valueLength();
+  const uint8_t *bytes = characteristic.value();
+  unsigned long now = millis();
+  if (now - lastCommandByteTime > FRAME_TIMEOUT_MS) {
+    commandParser.reset();
+  }
+  lastCommandByteTime = now;
+  if (len <= 0 || len > MAX_FRAME_SIZE) {
+    return;
+  }
+  for (int i = 0; i < len; ++i) {
+    commandParser.push(bytes[i]);
+  }
+  Frame frame;
+  ControlPacket command;
+  if (commandParser.takeFrame(frame)) {
+    if (decodeControlFrame(frame, command)) {
+      uint8_t encoded[MAX_FRAME_SIZE];
+      uint8_t frameLength = encodeControlFrame(command, encoded);
+#if LATENCY_LOG
+      Serial.println("LAT,nano_cmd_rx,");
+#endif
+#if !BLE_LOOP_TEST
+      forwardCommandToTeensy(encoded, frameLength);  // forward first: USB serial prints take milliseconds
+#endif
+#if LATENCY_LOG
+      Serial.println("LAT,nano_cmd_fwd,");
+#endif
+      printReceivedCommand(encoded, frameLength, command);
+    } else if (isStopFrame(frame)) {
+#if !BLE_LOOP_TEST
+      forwardStopToTeensy();
+#endif
+      Serial.println("[Bridge] Stop received from host");
+    }
+  }
 }
 
 void loop() {
@@ -462,6 +527,11 @@ void loop() {
     Serial.print("Central connected: ");
     Serial.println(central.address());
     lastTelemetryTime = millis();
+#if BLE_LOOP_TEST
+    loopTestSent = 0;
+    loopTestNotifyFailed = 0;
+    loopTestDone = false;
+#endif
 #if BLE_PACKET_TEST
     commandParser.reset();
     resetTestStats();
@@ -473,39 +543,37 @@ void loop() {
 #if BLE_PACKET_TEST
       servicePacketTest();
 #else
-      if (commandChar.written()) {
-        uint8_t bytes[MAX_FRAME_SIZE];
-        int len = commandChar.readValue(bytes, MAX_FRAME_SIZE);
-        unsigned long now = millis();
-        if (now - lastCommandByteTime > FRAME_TIMEOUT_MS) {
-          commandParser.reset();
-        }
-        lastCommandByteTime = now;
-        if (len > 0 && len <= MAX_FRAME_SIZE) {
-          for (int i = 0; i < len; ++i) {
-            commandParser.push(bytes[i]);
-          }
-          Frame frame;
-          ControlPacket command;
-          if (commandParser.takeFrame(frame)) {
-            if (decodeControlFrame(frame, command)) {
-              uint8_t encoded[MAX_FRAME_SIZE];
-              uint8_t frameLength = encodeControlFrame(command, encoded);
-              printReceivedCommand(encoded, frameLength, command);
-              forwardCommandToTeensy(encoded, frameLength);
-            } else if (isStopFrame(frame)) {
-              Serial.println("[Bridge] Stop received from host");
-              forwardStopToTeensy();
-            }
-          }
-        }
-      }
+      BLE.poll();  // runs onCommandWritten once per write
 #endif
 
 #if !BLE_PACKET_TEST_RX_ONLY
       if (millis() - lastTelemetryTime >= TELEMETRY_INTERVAL_MS) {
         lastTelemetryTime += TELEMETRY_INTERVAL_MS;
+#if BLE_LOOP_TEST
+        if (!telemetryChar.subscribed()) {
+          continue; // wait for the central to enable notifications
+        }
+        if (loopTestSent < LOOP_TEST_FRAMES) {
+          if (loopTestSent == 0) {
+            Serial.println("[LoopTest] Central subscribed - streaming telemetry at 50 Hz");
+          }
+          TelemetryPacket t;
+          t.currentAngleDeg = (int16_t)(loopTestSent + 1); // sequence number
+          uint8_t encoded[MAX_FRAME_SIZE];
+          uint8_t length = encodeTelemetryFrame(t, encoded);
+          if (!telemetryChar.writeValue(encoded, length)) loopTestNotifyFailed++;
+          loopTestSent++;
+        } else if (!loopTestDone) {
+          loopTestDone = true;
+          Serial.print("[LoopTest] Nano sent ");
+          Serial.print(loopTestSent);
+          Serial.print(" telemetry frames at 50 Hz (notify failures: ");
+          Serial.print(loopTestNotifyFailed);
+          Serial.println(")");
+        }
+#else
         pollTeensyTelemetry();
+#endif
       }
 #endif
     }
@@ -513,7 +581,7 @@ void loop() {
     Serial.println("Central disconnected");
 #if BLE_PACKET_TEST
     printTestSummary("final (disconnected)");
-#else
+#elif !BLE_LOOP_TEST
     // Trials no longer need a command stream, so a dropped link must end the
     // trial explicitly or the arm keeps moving with no one able to stop it.
     Serial.println("[Bridge] Sending stop to Teensy (link lost)");

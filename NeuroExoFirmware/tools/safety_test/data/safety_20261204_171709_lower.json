@@ -1,0 +1,369 @@
+[
+ {
+  "name": "lower angle stop Slow #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 6.68,
+  "off": 0.0,
+  "t": 2.1197305789974052,
+  "max": 6.68,
+  "min": -0.17,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.31,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "lower angle stop Slow #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 4.49,
+  "off": 0.0,
+  "t": 1.3803790189995198,
+  "max": 4.49,
+  "min": -0.17,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.32,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": -0.17,
+  "off": 0.0,
+  "t": 0.029649702002643608,
+  "max": 0.09,
+  "min": -0.17,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.11,
+  "msgs": [
+   "[Teensy] Command received - Target: 6 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": -0.17,
+  "off": -0.08,
+  "t": 0.029685970992431976,
+  "max": 0.09,
+  "min": -0.26,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.18,
+  "msgs": [
+   "[Teensy] Command received - Target: 6 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": -0.17,
+  "off": -0.08,
+  "t": 0.02957141600199975,
+  "max": 0.09,
+  "min": -0.26,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": 0.0,
+  "err": 0.18,
+  "msgs": [
+   "[Teensy] Command received - Target: 6 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at 0.00 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "lower angle stop Slow #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 4.49,
+  "off": 0.0,
+  "t": 1.4004030680080177,
+  "max": 4.49,
+  "min": -0.26,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.28,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": -0.17,
+  "off": -0.08,
+  "t": 0.029956708996905945,
+  "max": 0.09,
+  "min": -0.26,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.18,
+  "msgs": [
+   "[Teensy] Command received - Target: 6 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "lower angle stop Medium #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 4.49,
+  "off": 0.0,
+  "t": 0.5994736749998992,
+  "max": 4.49,
+  "min": -0.35,
+  "rest": -0.26,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.23,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "lower angle stop Medium #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 4.49,
+  "off": -0.08,
+  "t": 0.6104584209970199,
+  "max": 4.49,
+  "min": -0.35,
+  "rest": -0.26,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.28,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "lower angle stop High #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 10.82,
+  "off": 0.09,
+  "t": 0.7100552010087995,
+  "max": 10.82,
+  "min": -1.23,
+  "rest": -1.23,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.05000000000000002,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "lower angle stop High #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 10.82,
+  "off": 0.0,
+  "t": 0.71004513099615,
+  "max": 10.82,
+  "min": -0.79,
+  "rest": -0.79,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.11,
+  "msgs": [
+   "[Teensy] Command received - Target: -5 deg | Mode: 2 | Setting: 2",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "positioning_trip",
+  "ok": null,
+  "began": true,
+  "start": -0.79,
+  "off": -0.08,
+  "t": 0.1299846789916046,
+  "max": 0.09,
+  "min": -0.79,
+  "rest": -0.17,
+  "latched": "1",
+  "reason": "4",
+  "offdeg": -0.08,
+  "err": 0.22999999999999998,
+  "msgs": [
+   "[Teensy] Command received - Target: 20 deg | Mode: 2 | Setting: 1",
+   "[Teensy] Trial started",
+   "[Teensy] SOFTWARE STOP - joint at -0.08 deg left the 0..90 deg range (E-stop latched, send stop to clear)"
+  ]
+ },
+ {
+  "name": "home from above #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 18.37,
+  "off": 1.06,
+  "t": 5.649756637998507,
+  "max": 18.37,
+  "min": 0.18,
+  "rest": 0.27,
+  "latched": "0",
+  "reason": "4",
+  "offdeg": 0.97,
+  "err": 0.34999999999999987,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "leave home upward #1",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 0.09,
+  "off": 13.98,
+  "t": 4.700356936999015,
+  "max": 14.07,
+  "min": 0.09,
+  "rest": 13.63,
+  "latched": "0",
+  "reason": "4",
+  "offdeg": 14.07,
+  "err": 0.21999999999999886,
+  "msgs": [
+   "[Teensy] Command received - Target: 15 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "home from above #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 13.63,
+  "off": 0.97,
+  "t": 4.0801219290005974,
+  "max": 13.63,
+  "min": 0.27,
+  "rest": 0.27,
+  "latched": "0",
+  "reason": "4",
+  "offdeg": 0.97,
+  "err": 0.4099999999999999,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "leave home upward #2",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 0.09,
+  "off": 14.07,
+  "t": 4.70008374399913,
+  "max": 14.07,
+  "min": 0.09,
+  "rest": 13.63,
+  "latched": "0",
+  "reason": "4",
+  "offdeg": 14.07,
+  "err": 0.129999999999999,
+  "msgs": [
+   "[Teensy] Command received - Target: 15 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ },
+ {
+  "name": "home from above #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 13.63,
+  "off": 1.06,
+  "t": 4.08015188499121,
+  "max": 13.63,
+  "min": 0.18,
+  "rest": 0.18,
+  "latched": "0",
+  "reason": "4",
+  "offdeg": 0.97,
+  "err": 0.32999999999999985,
+  "msgs": [
+   "[Teensy] Command received - Target: 0 deg | Mode: 5 | Setting: 0",
+   "[Teensy] Homing to 0 deg"
+  ]
+ },
+ {
+  "name": "leave home upward #3",
+  "ok": true,
+  "note": "",
+  "began": true,
+  "start": 0.09,
+  "off": 13.98,
+  "t": 4.6600859409954865,
+  "max": 14.07,
+  "min": 0.09,
+  "rest": 13.63,
+  "latched": "0",
+  "reason": "4",
+  "offdeg": 14.07,
+  "err": 0.1999999999999993,
+  "msgs": [
+   "[Teensy] Command received - Target: 15 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started"
+  ]
+ }
+]

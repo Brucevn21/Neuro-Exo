@@ -1,0 +1,71 @@
+[
+ {
+  "name": "Bluetooth lost mid-move #1",
+  "ok": false,
+  "note": "",
+  "began": true,
+  "start": 20.57,
+  "off": 31.82,
+  "t": 3.8497281850141007,
+  "max": 31.91,
+  "min": 20.48,
+  "rest": 31.82,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 31.91,
+  "err": 0.22999999999999687,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 2373.8587369880406,
+  "coast": 7.120000000000001
+ },
+ {
+  "name": "Bluetooth lost mid-move #2",
+  "ok": false,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 31.56,
+  "t": 3.730405857990263,
+  "max": 31.56,
+  "min": 20.48,
+  "rest": 31.38,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 31.56,
+  "err": 0.13000000000000256,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 2251.618911002879,
+  "coast": 6.77
+ },
+ {
+  "name": "Bluetooth lost mid-move #3",
+  "ok": false,
+  "note": "",
+  "began": true,
+  "start": 20.48,
+  "off": 32.08,
+  "t": 3.909626794993528,
+  "max": 32.08,
+  "min": 20.48,
+  "rest": 31.82,
+  "latched": "0",
+  "reason": "0",
+  "offdeg": 32.08,
+  "err": 0.1600000000000037,
+  "msgs": [
+   "[Teensy] Command received - Target: 40 deg | Mode: 2 | Setting: 0",
+   "[Teensy] Trial started",
+   "[Teensy] Stop received - trial ended"
+  ],
+  "act_ms": 2440.6038930028444,
+  "coast": 7.289999999999999
+ }
+]

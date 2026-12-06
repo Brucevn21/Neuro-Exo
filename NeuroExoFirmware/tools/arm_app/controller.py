@@ -19,6 +19,14 @@ CSV_COLUMNS = ["elapsed_ms", "host_timestamp_utc", "current_position_deg",
                "requested_setting", "requested_target_deg", "source"]
 
 
+CALIBRATION_MESSAGES = {
+    "calibration_complete": "Calibration complete.",
+    "calibration_failed": "Calibration failed: the motion was not steady enough. Sweep at least 50° and run it again.",
+    "nano_link_lost": "Calibration failed: the Teensy lost contact with the Nano. Check the wiring and power.",
+    "trial_timeout": "Calibration failed: the arm stopped moving or took too long. Check motor power.",
+}
+
+
 class TrialRecorder:
     """Never rotates or deletes data. Flushes every sample, including stop sample."""
 
@@ -79,6 +87,9 @@ class Controller:
         self.stale_handled = False
         self.logging_failed = False
         self.trial_started = None
+        self.cal_start = None
+        self.cal_range = None  # (lo, hi) of the last calibration this app saw complete
+        self.after_home = None  # calibration waiting for its Home move to reach 0 deg
 
     def _load_trials(self):
         trials = []
@@ -128,7 +139,7 @@ class Controller:
         finally:
             self.connecting = False
 
-    async def start(self, mode="assistive", setting=5, target=60):
+    async def start(self, mode="assistive", setting=2, target=60, home_first=True):
         command = Command(Mode[mode.upper()], setting, target)
         command.encode()
         now = time.monotonic()
@@ -140,19 +151,31 @@ class Controller:
         if self.sample.status & Status.SAFETY_FAULT:
             raise ValueError("Safety fault latched; send Stop before starting")
         if command.mode in (Mode.ASSISTIVE, Mode.RESISTIVE) and not self.sample.status & Status.CALIBRATED:
-            raise ValueError("Calibrate the intended range before an assistance/resistance trial")
-        if command.mode == Mode.CALIBRATE and abs(command.target - self.sample.angle) < 10:
+            raise ValueError("Calibrate the intended range before an assistive or resistive trial")
+        homing = home_first and command.mode == Mode.CALIBRATE and abs(self.sample.angle) > 1
+        if command.mode == Mode.CALIBRATE and abs(command.target - (0 if homing else self.sample.angle)) < 10:
             raise ValueError("Calibration needs at least 10 degrees of travel")
+        if command.mode in (Mode.ASSISTIVE, Mode.RESISTIVE) and self.cal_range:
+            # Firmware allows 2 deg of slack past the swept range; telemetry angles are whole degrees.
+            lo, hi = self.cal_range
+            if min(self.sample.angle, command.target) < lo - 1.5 or max(self.sample.angle, command.target) > hi + 1.5:
+                raise ValueError(f"Calibrated range is {lo:.0f}° to {hi:.0f}°, but this trial goes from "
+                                 f"{self.sample.angle:.0f}° to {command.target}°. Home into the range or recalibrate.")
         # Catch basic storage failures before commanding motion.
         self.log_dir.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryFile(dir=self.log_dir) as probe:
             probe.write(b"NeuroExo recording preflight\n")
             probe.flush()
+        if homing:
+            # Calibrate from 0 deg: home first, then on_sample starts the sweep.
+            self.after_home, command = command, Command(Mode.HOME, 0, 0)
         self.command = command
+        if command.mode == Mode.CALIBRATE:
+            self.cal_start = min(max(self.sample.angle, 0), 90)  # firmware sweeps from the 0-90 edge
         self.pending, self.pending_at = "start", now
         self.stop_reason = None
         self.logging_failed = False
-        self.message = "Start sent; waiting for MotionActive confirmation."
+        self.message = "Homing before calibration." if homing else "Start sent; waiting for MotionActive confirmation."
         try:
             await self.device.start(command)
         except Exception:
@@ -163,6 +186,7 @@ class Controller:
     async def stop(self, reason="operator_stop"):
         if not self.connected:
             raise ValueError("No connected device; stop cannot be confirmed")
+        self.after_home = None
         # Set intent before awaiting; notifications can arrive during a GATT write.
         self.stop_reason = reason
         self.stop_written = False
@@ -176,6 +200,8 @@ class Controller:
         if self.last_sample_at is None and self.pending is None:
             self.message = "Connected. Ready for a trial."
         self.sample, self.last_sample_at = sample, now
+        if not sample.status & Status.CALIBRATED:
+            self.cal_range = None
         self.stale_handled = False
         if sample.active:
             if self.pending == "start":
@@ -199,8 +225,22 @@ class Controller:
         if not sample.active:
             if self.recorder:
                 terminal = end_reason(sample)
-                reason = terminal if terminal in ("safety_fault", "patient_resisting", "trial_timeout", "invalid_command") else self.stop_reason or terminal
+                calibrating = self.command and self.command.mode == Mode.CALIBRATE
+                if calibrating and terminal == "device_stopped":
+                    terminal = "calibration_complete" if sample.status & Status.CALIBRATED else "calibration_failed"
+                reason = terminal if terminal in ("safety_fault", "patient_resisting", "trial_timeout", "invalid_command", "nano_link_lost") else self.stop_reason or terminal
+                if reason == "calibration_complete":
+                    self.cal_range = tuple(sorted((self.cal_start, self.command.target)))
                 self._finish(reason)
+                if self.after_home and self.command and self.command.mode == Mode.HOME:
+                    queued, self.after_home = self.after_home, None
+                    if reason == "target_reached":
+                        self.message = "Homed. Starting calibration."
+                        asyncio.get_running_loop().create_task(self._calibrate_after_home(queued))
+                    else:
+                        self.message += " Calibration not started."
+                if calibrating and reason in CALIBRATION_MESSAGES and self.message.startswith("Trial saved"):
+                    self.message = CALIBRATION_MESSAGES[reason]
             self.trial_started = None
             if self.pending == "stop" and self.stop_written:
                 self.pending = None
@@ -210,6 +250,12 @@ class Controller:
                 self.command = None
             if sample.status & Status.SAFETY_FAULT:
                 self.message = "Safety fault latched. Motion stopped; send Stop to clear."
+
+    async def _calibrate_after_home(self, command):
+        try:
+            await self.start("calibrate", command.setting, command.target, home_first=False)
+        except Exception as exc:
+            self.message = f"Homed, but calibration did not start: {exc}"
 
     def _logging_error(self, exc):
         self.logging_failed = True
@@ -241,6 +287,7 @@ class Controller:
 
     def on_disconnect(self):
         self.connected = False
+        self.after_home = None
         self.pending = None
         self.command = None
         self.trial_started = None
