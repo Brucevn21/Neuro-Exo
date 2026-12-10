@@ -6,7 +6,7 @@ Faults that can't safely be caused for real were injected with a temporary build
 Script: `safety_test.py <stage>`; raw data: `data/`.
 
 ## Round 2: edge tolerance and Nano timeout (current firmware)
-After round 1, two things were added: a 0.5° tolerance on the 0° and 90° angle stops, and a Teensy timeout that cuts the motor if the Nano stops polling it for 250 ms during a move. The patches in this folder are the round 2 versions.
+After round 1, two things were added: a 0.5° tolerance on the 0° and 90° angle stops, and a Teensy timeout that cuts the motor if the Nano stops polling it for 250 ms during a move. The patches in `NeuroExoFirmware/tools/safety_test/` are the round 2 versions.
 
 | Safety | How it was tested | Result |
 |---|---|---|

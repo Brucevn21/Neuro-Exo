@@ -85,11 +85,11 @@ they are git-ignored here. Our changes to the EEG app live in the tracked fork `
 |---|---|---|
 | `NeuroExoFirmware/` | **Our firmware + tools (PlatformIO).** Primary codebase. | Teensy, Nano, laptop, BBB |
 | `NeuroExoFirmware/src/main.cpp` | Teensy app: I2C slave, control interrupt, trials, serial output | Teensy 4.1 |
-| `NeuroExoFirmware/src/ControlAlgorithm.*` | Trial modes, PD + friction comp, assistive/resistive laws, safety. **Docs: `NeuroExoFirmware/docs/CONTROL_ALGORITHM.md`** | Teensy |
+| `NeuroExoFirmware/src/ControlAlgorithm.*` | Trial modes, PD + friction comp, assistive/resistive laws, safety. **Docs: `docs/firmware/CONTROL_ALGORITHM.md`** | Teensy |
 | `NeuroExoFirmware/src/BaselineCalibration.*` | Relaxed-arm torque vs angle table (needed for Assistive/Resistive) | Teensy |
 | `NeuroExoFirmware/src/Nano33BLEFirmware.ino` | BLE↔I2C bridge + PMS; test modes via build flags | Nano 33 BLE |
-| `NeuroExoFirmware/lib/commProtocol/` | Frame encoder/parser shared by Teensy and Nano. **README = protocol spec** | both MCUs |
-| `NeuroExoFirmware/lib/{AS5045,encoder_utils,motorDriver,pinMap,luu_utils}` | Encoder, ESCON driver, pin map (`pinMap/README.md` = wiring) | Teensy |
+| `NeuroExoFirmware/lib/commProtocol/` | Frame encoder/parser shared by Teensy and Nano. **Spec: `docs/firmware/PROTOCOL.md`** | both MCUs |
+| `NeuroExoFirmware/lib/{AS5045,encoder_utils,motorDriver,pinMap,luu_utils}` | Encoder, ESCON driver, pin map (wiring: `docs/firmware/PIN_MAP.md`) | Teensy |
 | `NeuroExoFirmware/lib/bitBus` | Old transport before I2C; not used by current builds | — |
 | `NeuroExoFirmware/platformio.ini` | Envs: `teensy41`, `nano33ble`, `*_latency`, `nano33ble_rx_only` | laptop |
 | `NeuroExoFirmware/tools/arm_app/` | Python arm controller: desktop Tk UI, phone web UI over Wi-Fi, simulator, CSV trial logs. `controller.py` (state, gating, recording), `devices.py` (Bleak BLE + `SimulatedDevice`, `NEUROEXO_BT_ADAPTER`), `protocol.py` (Python frame codec), `server.py` + `web/` (mobile UI), `scene.py`/`web/arm_model.json` (3D arm) | laptop / BBB |
@@ -97,15 +97,15 @@ they are git-ignored here. Our changes to the EEG app live in the tracked fork `
 | `tools/arm_app/phone_sim.py` | Laptop stand-in for the phone app over BLE to `beagleboneBLE` | laptop |
 | `tools/arm_app/tests/` | `python -m unittest discover -s tests` (no hardware) | laptop |
 | `tools/visualizer/` | Live matplotlib plot of Teensy USB `JOINT,` lines + trial CSV logger | laptop |
-| `tools/latency_test/` | End-to-end BLE/I2C latency measurement (`RESULTS.md`) | laptop + BBB |
+| `tools/latency_test/` | End-to-end BLE/I2C latency measurement (docs: `docs/tools/LATENCY_TEST.md`, results: `docs/tests/latency/`) | laptop + BBB |
 | `tools/safety_test/` | Safety tests on the built arm, fault-injection patch, results | laptop |
 | `tools/flash_and_run.sh` | Build + flash Teensy and Nano, launch arm app + visualizer (Ctrl+Shift+B) | Linux laptop |
 | `CAD/` | Arm STEP assembly + `step_to_arm_model.py` → `arm_app/web/arm_model.json` | laptop |
 | `H_Robotics_Files/` | Earlier BBB-side C++/Python BLE clients, BlueZ benchmarks, protocol notes. Partly **stale** (says 10-byte telemetry; now 12). Reference only | BBB |
-| `NeuroExo_Firmware_Fork/` | **Our fork** of liannesr/NeuroExo_Firmware (Brain-eNet EEG C++ app + `neuroexo_server.py`) with the arm integration, as deployed on the BBB, plus `deploy/` systemd units. First commit = upstream `bc20c32` unchanged; `git log -p -- NeuroExo_Firmware_Fork` shows our changes. `FORK.md` lists them and how to deploy | BBB |
+| `NeuroExo_Firmware_Fork/` | **Our fork** of liannesr/NeuroExo_Firmware (Brain-eNet EEG C++ app + `neuroexo_server.py`) with the arm integration, as deployed on the BBB, plus `deploy/` systemd units. First commit = upstream `bc20c32` unchanged; `git log -p -- NeuroExo_Firmware_Fork` shows our changes. `docs/beaglebone/EEG_APP_FORK.md` lists them and how to deploy | BBB |
 | `NeuroExo_Firmware/` | Untracked clone of the upstream repo, for pulling their updates into the fork | — |
 | `NeuroExo_Web_App/` | **Other team's repo** (liannesr/NeuroExo_Web_App): Expo 52 React Native app, `react-native-ble-plx`, BLE in `contexts/BLEContext.jsx`, screens under `app/`. Our changes are on local branch `arm-integration` (d10ceb3, not pushed) | phone |
-| `PHONE_APP_RECOMMENDATIONS.md` | What the `arm-integration` branch changes and why | — |
+| `NeuroExoFirmware/docs/` | **All documentation** (index: `docs/README.md`) | — |
 
 ### Where things live on the BeagleBone
 
@@ -122,13 +122,13 @@ The deployed EEG app matches `NeuroExo_Firmware_Fork/` (as of 2026-12-09):
 
 If you change `tools/arm_app/{brain_bridge,controller,devices,protocol}.py`, copy them to the BBB
 and restart `neuroexo-arm-bridge`. Make EEG-app changes in `NeuroExo_Firmware_Fork/` and deploy
-from there (see its `FORK.md`); if anyone edits on the BBB directly, copy the files back into the fork.
+from there (see `docs/beaglebone/EEG_APP_FORK.md`); if anyone edits on the BBB directly, copy the files back into the fork.
 
 ## 4. Interfaces (the contracts between layers)
 
 ### 4.1 Binary arm protocol (BBB/laptop ↔ Nano ↔ Teensy)
 
-Spec: `NeuroExoFirmware/lib/commProtocol/README.md`. Summary:
+Spec: `NeuroExoFirmware/docs/firmware/PROTOCOL.md`. Summary:
 `STX 02 | TYPE | LEN | PAYLOAD | CRC8 (poly 0x07 over TYPE..PAYLOAD) | ETX 03`, int16 big-endian.
 
 - Control `0x10`, 9 bytes: MODE (0 Resistive, 1 Assistive, 2 Neutral, 3 Calibrate, 4 Demo,
@@ -142,7 +142,7 @@ Spec: `NeuroExoFirmware/lib/commProtocol/README.md`. Summary:
 
 **Implemented three times, must stay byte-identical:** `lib/commProtocol/src/commProtocol.*`
 (C++), `tools/arm_app/protocol.py` (Python), and the old `H_Robotics_Files/neuroexo_protocol.py`.
-Change the spec README, both live codecs, the arm_app tests and the README packet tables together.
+Change the spec (`docs/firmware/PROTOCOL.md`), both live codecs, the arm_app tests and the packet tables in `docs/firmware/OVERVIEW.md` together.
 
 ### 4.2 Phone ↔ BBB (text over BLE)
 
@@ -167,7 +167,7 @@ Defined in `brain_bridge.py`; consumed by `Hardware_Interface::armRequest/armSta
 ### 4.4 Teensy USB serial
 
 `JOINT,<enc>,<setpoint>,<target>,<V>,<vel>,<active>,<accel>,<A>,<ms>,<effortNm>,<mode>,<setting>`
-at 50 Hz (format in `tools/visualizer/README.md`), plus `[Teensy] …` events and a 1 Hz
+at 50 Hz (format in `docs/tools/VISUALIZER.md`), plus `[Teensy] …` events and a 1 Hz
 `[Teensy Telemetry]` line. Only USB gives velocity, acceleration, setpoint and device time;
 BLE telemetry does not.
 
@@ -214,7 +214,7 @@ BLE telemetry does not.
 ## 8. Rules for changes
 
 - Change a wire format → update every implementation and the tests in the same change (§4).
-- Keep the firmware docs (`NeuroExoFirmware/README.md`, `lib/commProtocol/README.md`) in step
+- Keep the firmware docs (`docs/firmware/OVERVIEW.md`, `docs/firmware/PROTOCOL.md`, `docs/firmware/CONTROL_ALGORITHM.md`) in step
   with behaviour; they contain ready-to-send packet tables whose CRCs must be recomputed.
 - Don't commit `NeuroExo_Firmware/` or `NeuroExo_Web_App/` into this repo (git-ignored); they have
   their own remotes. EEG-app changes go in `NeuroExo_Firmware_Fork/`, one commit per change.

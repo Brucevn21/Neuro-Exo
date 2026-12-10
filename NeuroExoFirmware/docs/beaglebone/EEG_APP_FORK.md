@@ -4,8 +4,8 @@ Fork of the other team's repo [liannesr/NeuroExo_Firmware](https://github.com/li
 at commit `bc20c32` (2026-04-28): the Brain-eNet EEG app (`./main`, C++) and the phone BLE server
 (`neuroexo_server.py`) that run on the BeagleBone Black as `~/Brain-eNet_v4`.
 
-The first commit adding this folder is that upstream snapshot unchanged (minus compiled binaries,
-object files and the FIR test audio). Every later commit touching this folder is our change, so
+Code: [`NeuroExo_Firmware_Fork/`](../../../NeuroExo_Firmware_Fork/). The first commit adding that folder is that upstream snapshot unchanged (minus compiled binaries,
+object files and the FIR test audio). Every later commit touching that folder is our change, so
 `git log -p -- NeuroExo_Firmware_Fork` shows exactly what we did to their code.
 
 The local clone `../NeuroExo_Firmware/` (untracked) is the upstream repo itself; keep it for pulling
@@ -28,4 +28,4 @@ Copy the changed files to `~/Brain-eNet_v4/` (keep the originals as `*.orig`), r
 the `Makefile` (full g++ build takes about 11 min on the BeagleBone), and copy `brain_bridge.py`,
 `controller.py`, `devices.py` and `protocol.py` from `NeuroExoFirmware/tools/arm_app/` to
 `~/neuroexo_arm/`. Then `sudo systemctl restart neuroexo-arm-bridge neuroexoserver`.
-See `../CONTEXT.md` for the whole system.
+See [CONTEXT.md](../CONTEXT.md) for the whole system.

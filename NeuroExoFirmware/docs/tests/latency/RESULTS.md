@@ -27,7 +27,7 @@ In the 100-trial run, all 103 Stop and 101 Move commands reached the Nano. There
 
 1. **Connection interval, laptop ↔ BBB link: 50 ms → 10 ms.** The BBB stores the bonded laptop's connection interval (24–40 = 50 ms) in its pairing record, and that overrides the debugfs defaults. The relay therefore sets the interval with an LE Connection Update (`hcitool lecup`) after the link is up. The Nano link goes from 13.75 ms to 10 ms the same way.
 2. **Relay forwards over BlueZ sockets** (`AcquireNotify`/`AcquireWrite`) instead of one D-Bus call or signal per frame. This also removes a failure mode: D-Bus Write Requests to the Nano sometimes never completed and blocked every later command until bluetoothd was restarted.
-3. **Nano firmware** ([nano_head_i2c_latency.patch](nano_head_i2c_latency.patch), applied on top of the committed I2C build):
+3. **Nano firmware** ([nano_head_i2c_latency.patch](../../../tools/latency_test/nano_head_i2c_latency.patch), applied on top of the committed I2C build):
    - Each write is handled in a `BLEWritten` callback. Polling `written()` sees only the latest value, so two commands in one connection event could silently lose a Stop.
    - Commands are forwarded to the Teensy before being printed to USB serial.
    - Telemetry is polled every 10 ms instead of 20.

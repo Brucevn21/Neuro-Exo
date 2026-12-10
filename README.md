@@ -2,7 +2,7 @@
 
 This repository contains the University of Houston New NeuroExo Senior Design project, focused on restoring arm mobility for stroke patients using an electronically controlled assistive/resistive exoskeleton system.
 
-For the whole system (phone app → BeagleBone EEG app → arm bridge → Nano → Teensy), what runs where, and how information flows, see [CONTEXT.md](CONTEXT.md).
+**All documentation is in [`NeuroExoFirmware/docs/`](NeuroExoFirmware/docs/README.md).** For the whole system (phone app → BeagleBone EEG app → arm bridge → Nano → Teensy), what runs where, and how information flows, start with [CONTEXT.md](NeuroExoFirmware/docs/CONTEXT.md).
 
 ## System Features
 
@@ -21,10 +21,10 @@ The Teensy 4.1 firmware drives the joint through an ESCON motor controller in cu
 Position tracking uses a PD controller with static/sliding friction compensation, so the geared joint moves smoothly at low speed. Safety checks stop the motor on over-speed, a tracking error over 10° (Neutral/Demo/Home), invalid encoder data, or a time limit, and the protocol's stop packet ends any trial.
 
 Implementation references:
-- [Control algorithm documentation](NeuroExoFirmware/docs/CONTROL_ALGORITHM.md) (control laws, calibration, safety layers, gains)
+- [Control algorithm documentation](NeuroExoFirmware/docs/firmware/CONTROL_ALGORITHM.md) (control laws, calibration, safety layers, gains)
 - NeuroExoFirmware/src/ControlAlgorithm.cpp
 - NeuroExoFirmware/src/main.cpp
-- NeuroExoFirmware/lib/commProtocol/README.md (packet format and mode details)
+- [Protocol documentation](NeuroExoFirmware/docs/firmware/PROTOCOL.md) (packet format and mode details)
 
 ### Bluetooth to I2C Command Bridge
 
@@ -64,7 +64,7 @@ While it is disabled:
 - Nothing stops the motor on a stall or short-circuit current. The commanded current is still limited to 3.29 A (the ESCON's full scale), and the over-speed, tracking-error, encoder and time-limit checks still apply.
 - Run trials only with no one attached, and keep a way to cut motor power within reach.
 
-To restore it: wire ESCON analog output 1 to Teensy pin 21 (see the [connection map](NeuroExoFirmware/lib/pinMap/README.md)), confirm the reading is about 0 A with the motor idle, then set `cfg.overcurrentTripA` back to `3.0f`.
+To restore it: wire ESCON analog output 1 to Teensy pin 21 (see the [connection map](NeuroExoFirmware/docs/firmware/PIN_MAP.md)), confirm the reading is about 0 A with the motor idle, then set `cfg.overcurrentTripA` back to `3.0f`.
 
 ### Encoder status debug print
 

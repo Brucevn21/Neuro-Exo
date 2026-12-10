@@ -6,7 +6,7 @@ peripheral: it notifies command frames on UP_CMD, which go to the Nano's command
 (2A56, write without response); each Nano telemetry notification (2A57) is written to the
 laptop's UP_TEL (write without response). Frames are forwarded unchanged, through AcquireNotify/
 AcquireWrite sockets (no D-Bus call per frame). On start it resets the BBB's Bluetooth stack, and once
-both links are up it sets both to 10 ms (see README "Tuning").
+both links are up it sets both to 10 ms (see docs/tools/LATENCY_TEST.md, "Tuning").
 Needs python3-dbus and python3-gi (apt on Debian BBB), BlueZ, root. Run with `python3 -u`.
 Usage: python3 -u bbb_relay.py NANO_MAC LAPTOP_MAC [--laptop-interval N] [--nano-interval N] [--dbus]
 """

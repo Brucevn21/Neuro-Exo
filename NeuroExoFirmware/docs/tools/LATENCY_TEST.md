@@ -1,5 +1,7 @@
 # End-to-end response time test
 
+Code: [`NeuroExoFirmware/tools/latency_test/`](../../tools/latency_test/). Commands below run from that folder.
+
 Laptop USB BLE dongle -> (BLE) -> BeagleBone Black Wireless -> (BLE) -> Nano -> (I2C, Nano A4/A5 -> Teensy 18/19) -> Teensy -> motor.
 Telemetry takes the same path back. Each trial sends one Neutral move command (alternating 15 and 5 deg) and reports:
 
@@ -8,7 +10,7 @@ Telemetry takes the same path back. Each trial sends one Neutral move command (a
 - `return_ms`: command sent -> BLE telemetry showing that same motion reaches the laptop (the Teensy sends `lround(angle)`, so it is the same event)
 - `back_ms`: `return_ms - motion_ms`, the telemetry return path
 
-All times are on the laptop clock. Results and what was optimized: [RESULTS.md](RESULTS.md).
+All times are on the laptop clock. Results and what was optimized: [RESULTS.md](../tests/latency/RESULTS.md).
 
 `motion_ms` depends on how close to a rounding boundary the arm rests, so compare runs with `rx_ms`, `back_ms`, or the time to a fixed 0.3 deg move from the `--serial-log`, not with `motion_ms`.
 
@@ -17,7 +19,7 @@ All times are on the laptop clock. Results and what was optimized: [RESULTS.md](
 - `bbb_relay.py`: relay on the BBB.
 - `test_relay_socket_writer.py`: self-check for the relay's write queue (`python3 test_relay_socket_writer.py`).
 - `nano_head_i2c_latency.patch`: Nano firmware changes used for the results, on top of the committed I2C build. Build with `-DTELEMETRY_SEQ_TEST=1` (e.g. `PLATFORMIO_BUILD_FLAGS="-DTELEMETRY_SEQ_TEST=1" pio run -e nano33ble -t upload`) to get the sequence-numbered 50 Hz telemetry used by the comm tests.
-- `ble_comm_test.py`: BLE communication tests (50 Hz telemetry Nano → BBB → laptop, and BBB → Nano start commands). Results are in [tests/](tests/), with raw data in `tests/data/`. `test_ble_comm_analysis.py` is its self-check.
+- `ble_comm_test.py`: BLE communication tests (50 Hz telemetry Nano → BBB → laptop, and BBB → Nano start commands). Results are in [tests/](../../tools/latency_test/tests), with raw data in `tests/data/`. `test_ble_comm_analysis.py` is its self-check.
 
 ## BLE roles
 The BBB's TI radio can't advertise while connected to the Nano, so the BBB is **central on both links**. The laptop adapter (picked by address with `--adapter`, default `CC:BA:BD:CA:FC:B0` = TP-Link UB500; hciN numbering changes across reboots) is a GATT peripheral. It sends commands as notifications and receives telemetry as writes without response. The data still flows laptop -> BBB -> Nano.
@@ -38,7 +40,7 @@ Output: `latency_results.csv`, min/mean/median/p95/max for each time, and a stab
 - **Socket forwarding**: AcquireNotify/AcquireWrite fds instead of one D-Bus call per frame. `--dbus` restores the old path (to reproduce the baseline: `--relay-args="--dbus --laptop-interval 0 --nano-interval 0"`).
 - **Stack reset on start**: the relay restarts `bb-wl18xx-bluetooth` (pulses the chip's BT-enable pin and reloads its firmware; the first attempt usually times out and the retry works) and bluetoothd. Bonds stay on disk. This takes 15-20 s.
 
-⚠️ 10 ms on both links was clean in only 7 of 13 sessions (see RESULTS.md). For stability over speed, use `--relay-args="--laptop-interval 0 --nano-interval 0"`.
+⚠️ 10 ms on both links was clean in only 7 of 13 sessions (see [RESULTS.md](../tests/latency/RESULTS.md)). For stability over speed, use `--relay-args="--laptop-interval 0 --nano-interval 0"`.
 
 ## Gotchas found while setting this up
 - The laptop and BBB are bonded (the laptop asks for encryption). Never `remove` one side's bond without the other, or pairing fails with "Authentication requirements" and the link drops. To reset, remove the bond on both: `bluetoothctl remove C8:FD:19:AD:0C:2D` (laptop) and `bluetoothctl remove CC:BA:BD:CA:FC:B0` (BBB).

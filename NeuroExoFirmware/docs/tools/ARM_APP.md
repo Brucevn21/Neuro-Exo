@@ -1,5 +1,7 @@
 # NeuroExo Arm Control
 
+Code: [`NeuroExoFirmware/tools/arm_app/`](../../tools/arm_app/). Commands below run from that folder.
+
 A Windows Python desktop app and a responsive mobile web app for the
 `ProtocolDemo` firmware. Both interfaces use the **same controller, Bluetooth
 connection, and trial library** on the computer. The phone works in Android or
@@ -10,7 +12,7 @@ Everything runs locally.
 
 1. Install Python 3.10 or newer with the Python launcher and Tcl/Tk support
    (included in the standard python.org Windows installer).
-2. Double-click `run_windows.bat` in this folder. On first launch it creates a
+2. Double-click `run_windows.bat` in `NeuroExoFirmware/tools/arm_app/`. On first launch it creates a
    local virtual environment and installs the Bluetooth dependency, `bleak`.
 3. The desktop app opens. To try it without hardware, select **simulation**,
    click **Connect**, choose **Neutral**, and click **Start trial**.
@@ -19,7 +21,7 @@ Everything runs locally.
    printed in the terminal, including the text after `#`.
    If Windows Firewall prompts, allow Python on your **private network**.
 
-Manual PowerShell setup from this folder:
+Manual PowerShell setup from `NeuroExoFirmware/tools/arm_app/`:
 
 ```powershell
 py -3 -m venv .venv
@@ -61,7 +63,7 @@ follows the [Bleak client documentation](https://bleak.readthedocs.io/en/latest/
 
 The firmware currently contains temporary bench-testing changes, including a
 disabled overcurrent trip and unconnected current feedback. Read the
-[firmware bench-testing notes](../../README.md#temporary-bench-testing-changes)
+[firmware bench-testing notes](../firmware/OVERVIEW.md#temporary-bench-testing-changes)
 before attaching a person. The displayed and exported current is the reported
 value; it is not a validated current measurement in that configuration.
 
@@ -121,7 +123,7 @@ latest 1,500 trial samples; the CSV retains every recorded sample.
 ## Files and export
 
 By default, CSVs and JSON summary sidecars are saved in `telemetry_data/`
-beside this README. Use `--log-dir PATH` to select another directory.
+in `NeuroExoFirmware/tools/arm_app/`. Use `--log-dir PATH` to select another directory.
 Each trial gets a timestamp and unique filename; files are never rotated or
 deleted. Each row is flushed to disk as it arrives. Completed trials reappear
 after restarting the app. A CSV left without a summary after a crash is
@@ -148,7 +150,7 @@ the app requests Stop and preserves whatever has already been written.
 Bluetooth does **not** provide measured velocity, acceleration, device time,
 moving setpoint, or the current Demo waypoint. Those fields are deliberately
 absent rather than fabricated. Use the existing
-[USB visualizer](../visualizer/README.md) when those channels are required.
+[USB visualizer](VISUALIZER.md) when those channels are required.
 
 ## Mobile access
 
@@ -188,11 +190,11 @@ The same controller is reused outside the desktop app:
   first USB adapter. The BeagleBone's built-in radio cannot be connected to the phone and the
   Nano at the same time, so the bridge uses a USB adapter there.
 
-See [CONTEXT.md](../../../CONTEXT.md) for how these fit into the whole system.
+See [CONTEXT.md](../CONTEXT.md) for how these fit into the whole system.
 
 ## Checks
 
-From this folder:
+From `NeuroExoFirmware/tools/arm_app/`:
 
 ```powershell
 py -3 -m unittest discover -s tests -v

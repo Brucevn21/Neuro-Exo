@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""BLE communication tests; results go to tests/*.md (raw data in tests/data/).
+"""BLE communication tests; reports go to docs/tests/latency/*.md (raw data in tests/data/).
 
   telemetry  Tests 1 and 3 together. The Nano runs the sequence-test firmware (TELEMETRY_SEQ_TEST=1): 50 Hz
              telemetry frames carrying a 32-bit counter. The BBB relay logs every counter it receives
@@ -9,7 +9,7 @@
   command    Test 2. Normal firmware. Each trial the BBB sends one Neutral start command (from the relay's
              stdin, so it starts on the BBB); it passes if the Teensy logs "Command received" and the encoder
              moves 0.3 deg toward the target. The arm moves 5 <-> 15 deg.
-  report     Rewrite the three tests/*.md files from tests/data/*.json.
+  report     Rewrite the three docs/tests/latency/*.md reports from tests/data/*.json.
 
 Each run uses one link setting: --links default (laptop link 50 ms, Nano link as negotiated, 13.75 ms) or
 --links fast (both 10 ms). Usage: python3 ble_comm_test.py telemetry|command|report [--links default|fast]
@@ -21,7 +21,8 @@ import run_latency_test as rlt
 from protocol import STOP_FRAME, Command, Mode  # noqa: E402  (path set up by run_latency_test)
 
 HERE = Path(__file__).resolve().parent
-TESTS, DATA = HERE / "tests", HERE / "tests" / "data"
+TESTS = HERE.parent.parent / "docs" / "tests" / "latency"  # reports (+ hand-written notes_command.md)
+DATA = HERE / "tests" / "data"
 LINKS = {"default": "--laptop-interval 0 --nano-interval 0", "fast": "--laptop-interval 8 --nano-interval 8"}
 LINK_TEXT = {"default": "default intervals (laptop link 50 ms, Nano link 13.75 ms)", "fast": "optimized (both links 10 ms)"}
 FRAMES = 1500       # one telemetry trial: 30 s at 50 Hz
@@ -299,7 +300,7 @@ def report():
                 ", link dropped" if t.get("link_dropped") else "") for k, t in failed]
     else:
         lines.append("_Not run yet._")
-    notes = DATA / "notes_command.md"  # hand-written analysis of failures, kept across report rewrites
+    notes = TESTS / "notes_command.md"  # hand-written analysis of failures, kept across report rewrites
     if notes.exists():
         lines += ["", notes.read_text().rstrip()]
     (TESTS / "02_bbb_to_nano_commands.md").write_text("\n".join(lines + [""]))

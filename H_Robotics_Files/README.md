@@ -3,8 +3,8 @@
 > **Legacy / reference only.** These are earlier BeagleBone-side clients and benchmarks. Parts are
 > out of date: telemetry is now 12 bytes (effort was added), and `nanoBridge.cpp` became
 > `NeuroExoFirmware/src/Nano33BLEFirmware.ino`. The current protocol spec is
-> [`NeuroExoFirmware/lib/commProtocol/README.md`](../NeuroExoFirmware/lib/commProtocol/README.md); the BeagleBone now drives the
-> arm through `NeuroExoFirmware/tools/arm_app/brain_bridge.py` (see [CONTEXT.md](../CONTEXT.md)).
+> [`NeuroExoFirmware/lib/commProtocol/README.md`](../NeuroExoFirmware/docs/firmware/PROTOCOL.md); the BeagleBone now drives the
+> arm through `NeuroExoFirmware/tools/arm_app/brain_bridge.py` (see [CONTEXT.md](../NeuroExoFirmware/docs/CONTEXT.md)).
 
 The BeagleBone uses one BLE connection with two directional characteristics:
 command writes to the Nano, and telemetry notifications back from the Teensy

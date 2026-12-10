@@ -3,7 +3,7 @@
 For the minimal max-rate packet test (BlueZ only, no Bleak), see
 [ble_blast/ble_blast.py](ble_blast/ble_blast.py) and its Nano sketch.
 
-Use both firmware environments from [NeuroExoFirmware](../NeuroExoFirmware/README.md),
+Use both firmware environments from [NeuroExoFirmware](../NeuroExoFirmware/docs/firmware/OVERVIEW.md),
 integrated from `ProtocolDemo`. The Teensy now accepts the framed commands and
 returns I2C telemetry described in [NEUROEXO_PROTOCOL.md](NEUROEXO_PROTOCOL.md).
 Neutral disables motion. Motion remains disabled until the Teensy's
@@ -36,7 +36,7 @@ pio run -d NeuroExoFirmware -e teensy41 -t upload
 
 Uploading is required on both boards after this firmware update. The Teensy
 encoder pins from `ProtocolDemo` are DATA=0, CLK=1, CS=2; verify the
-[connection map](../NeuroExoFirmware/lib/pinMap/README.md) against the actual wiring.
+[connection map](../NeuroExoFirmware/docs/firmware/PIN_MAP.md) against the actual wiring.
 
 ## Python on the BeagleBone
 

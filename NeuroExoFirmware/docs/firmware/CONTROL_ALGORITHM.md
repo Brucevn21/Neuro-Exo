@@ -8,7 +8,7 @@ layers, calibration, patient-effort estimation and all tuning values.
 | `src/main.cpp` | Sensors, the 2 ms control interrupt, trial start/stop, timeouts, angle stop, the config values (`makeControlConfig()`), telemetry |
 | `src/ControlAlgorithm.{h,cpp}` | The controller (`ArmAssistController`): torque laws for each mode, output limits, controller-level safety |
 | `src/BaselineCalibration.{h,cpp}` | `CalibrationSweep` (sequences the 4 calibration passes) and `BaselineTable` (relaxed-arm torque vs angle, direction and speed) |
-| `lib/commProtocol/README.md` | What the BLE/I2C packets mean, mode list, status bits, trial end rules |
+| [`PROTOCOL.md`](PROTOCOL.md) | What the BLE/I2C packets mean, mode list, status bits, trial end rules |
 
 Values below are the ones in the working tree as of 2026-12-09. When you change one, change it
 here too.
@@ -255,7 +255,7 @@ Other constants in `main.cpp`: target tolerance 1.5° (effort) / 1.0° (timed), 
   arm app and `brain_bridge.py` remember the last range they ran.
 - `effortDeadbandNm` is unused; the effort shown in telemetry is filtered but not dead-banded.
 - `tools/safety_test/production_firmware.patch` must match the working tree after control
-  changes; the safety test results in `tools/safety_test/RESULTS.md` were taken with it.
+  changes; the safety test results in [`tests/safety/RESULTS.md`](../tests/safety/RESULTS.md) were taken with it.
 
 ## 8. Testing
 

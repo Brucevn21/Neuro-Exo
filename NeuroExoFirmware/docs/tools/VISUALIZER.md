@@ -1,5 +1,7 @@
 # NeuroExo Joint Live Visualizer
 
+Code: [`NeuroExoFirmware/tools/visualizer/`](../../tools/visualizer/). Commands below run from that folder.
+
 Live matplotlib visualization of the exoskeleton joint driven by serial data
 streamed from `src/main.cpp`.
 
@@ -46,7 +48,7 @@ python joint_visualizer.py --port /dev/ttyACM0 --baud 115200
 
 ### Jake's Linux laptop
 
-A `venv/` with the dependencies already exists in this folder. The `ttyACM`
+A `venv/` with the dependencies already exists in `NeuroExoFirmware/tools/visualizer/`. The `ttyACM`
 numbers swap depending on plug-in order (the Nano 33 BLE is also an
 `ttyACM*`), so use the Teensy's stable by-id path. From `tools/visualizer/`:
 

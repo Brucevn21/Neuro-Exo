@@ -1,6 +1,6 @@
 # NeuroExo Connection Map
 
-Wiring reference for one NeuroExo joint. It covers the Teensy 4.1 motor controller (pins defined in [`pinMap4.1.h`](src/pinMap4.1.h)) and the Nano 33 BLE bridge and power manager (pins defined in [`Nano33BLEFirmware.ino`](../../src/Nano33BLEFirmware.ino)).
+Wiring reference for one NeuroExo joint. It covers the Teensy 4.1 motor controller (pins defined in [`pinMap4.1.h`](../../lib/pinMap/pinMap4.1.h)) and the Nano 33 BLE bridge and power manager (pins defined in [`Nano33BLEFirmware.ino`](../../src/Nano33BLEFirmware.ino)).
 
 > `pinMap.h` is the legacy Teensy 3.2 map. The current firmware ([`main.cpp`](../../src/main.cpp)) includes only `pinMap4.1.h`.
 
@@ -88,7 +88,7 @@ Built from the `teensy41` environment ([`main.cpp`](../../src/main.cpp) + [`Cont
 | 18 | `Wire` SDA | I/O | Nano 33 BLE A4 (SDA) | I2C slave at address `0x08`. |
 | 19 | `Wire` SCL | In | Nano 33 BLE A5 (SCL) | I2C clock from the Nano. |
 | 21 (A7) | `ESCON_AN1` | Analog in | ESCON analog output 1 (current) | Read every loop, 10-bit, 3.3 V reference. Reported in telemetry as mA. **Currently not connected**: the floating pin reads about 1.5 A, so the overcurrent trip is temporarily disabled ([details](../../../README.md#temporary-bench-testing-changes)). |
-| USB | `Serial` | — | PC | 115200 baud. Debug text plus `JOINT,...` CSV lines for [the visualizer](../../tools/visualizer/README.md). The debug line format is in the [firmware README](../../README.md#serial-debug-output). |
+| USB | `Serial` | — | PC | 115200 baud. Debug text plus `JOINT,...` CSV lines for [the visualizer](../tools/VISUALIZER.md). The debug line format is in the [firmware README](OVERVIEW.md#serial-debug-output). |
 
 ### Defined but not used by current firmware
 
@@ -126,7 +126,7 @@ Built from the `nano33ble` environment ([`Nano33BLEFirmware.ino`](../../src/Nano
 | Command characteristic | `2A56`: Write / Write Without Response. BeagleBone → Nano control frames (9 bytes). |
 | Telemetry characteristic | `2A57`: Read / Notify. Nano → BeagleBone telemetry frames (10 bytes), 50 Hz while connected. |
 
-Frame layouts are documented in the [communication protocol README](../commProtocol/README.md).
+Frame layouts are documented in the [communication protocol README](PROTOCOL.md).
 
 ### Power management (PMS)
 

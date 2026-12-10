@@ -6,13 +6,13 @@ Firmware for the NeuroExo joint controller. The system uses a Nano 33 BLE as a b
 
 Control commands travel from the BeagleBone to the Nano over BLE, then from the Nano to the Teensy over I2C (Nano A4 → Teensy 18 SDA, Nano A5 → Teensy 19 SCL, common GND; Teensy slave address 0x08). Telemetry travels from the Teensy to the Nano over I2C and is forwarded to the BeagleBone over BLE.
 
-Messages use framed binary packets with start/stop markers, payload length, and CRC-8 validation. Control frames are 9 bytes; telemetry frames are 12 bytes; stop frames are 5 bytes. See the detailed [communication protocol documentation](lib/commProtocol/README.md).
+Messages use framed binary packets with start/stop markers, payload length, and CRC-8 validation. Control frames are 9 bytes; telemetry frames are 12 bytes; stop frames are 5 bytes. See the detailed [communication protocol documentation](PROTOCOL.md).
 
-How the Teensy turns a trial into motor current (control laws per mode, calibration, patient-effort estimate, safety layers, all gains) is in the [control algorithm documentation](docs/CONTROL_ALGORITHM.md).
+How the Teensy turns a trial into motor current (control laws per mode, calibration, patient-effort estimate, safety layers, all gains) is in the [control algorithm documentation](CONTROL_ALGORITHM.md).
 
 ## Example packets
 
-Write one packet once to the BLE command characteristic `2A56` (ideally as a write with response) to start a trial; it runs until the joint reaches the target or a stop packet arrives. A start packet sent while a trial is running is ignored. The fifth byte is the speed or level and the second-to-last byte is the CRC, which changes with it, so copy whole packets rather than editing a single byte. See the [protocol documentation](lib/commProtocol/README.md#trials) for how each mode behaves.
+Write one packet once to the BLE command characteristic `2A56` (ideally as a write with response) to start a trial; it runs until the joint reaches the target or a stop packet arrives. A start packet sent while a trial is running is ignored. The fifth byte is the speed or level and the second-to-last byte is the CRC, which changes with it, so copy whole packets rather than editing a single byte. See the [protocol documentation](PROTOCOL.md#trials) for how each mode behaves.
 
 **Calibrate first.** Assistive and Resistive trials are refused until a calibration covers their range. With the patient relaxed, send a Calibrate packet whose target is the far end of the range you'll use (the sweep goes from the current angle to it and back, twice). Repeat after a Teensy reset.
 
@@ -59,14 +59,14 @@ Demo sweeps the arm 0° → 70° → 0° with **no one attached** (moving to 0°
 
 ## Desktop and mobile arm-control app
 
-The [Arm Control app](tools/arm_app/README.md) provides a Windows Python desktop
+The [Arm Control app](../tools/ARM_APP.md) provides a Windows Python desktop
 interface and a phone-friendly web interface over local Wi-Fi. It includes a
 rotatable 3D arm, an assistance/resistance level (Low / Medium / High) selector, target and speed controls,
 Start / End / Stop / Demo / Home / Calibrate commands, and trial CSV export.
 Both interfaces share the computer's BLE connection to the Nano 33 BLE. A
 simulated device supports testing without hardware.
 
-On Windows, double-click `tools/arm_app/run_windows.bat`; see its README for
+On Windows, double-click `tools/arm_app/run_windows.bat`; see [ARM_APP.md](../tools/ARM_APP.md) for
 setup, phone access, and data-channel limitations.
 
 ## Serial debug output
@@ -74,7 +74,7 @@ setup, phone access, and data-channel limitations.
 The Teensy prints on its USB serial port at 115200 baud:
 
 - Event lines such as `[Teensy] Trial started`, `[Teensy] Stop received - trial ended` and `[Teensy] Ignored: ...`.
-- `JOINT,...` CSV lines at 50 Hz for the [live visualizer](tools/visualizer/README.md).
+- `JOINT,...` CSV lines at 50 Hz for the [live visualizer](../tools/VISUALIZER.md).
 - A `[Teensy Telemetry]` line once per second: target, angle, measured and commanded current, patient effort, `Enc rejects: N (parity/status: M)` (encoder readings rejected in the last second), and the E-stop reason when one is latched (0 tracking, 1 invalid input, 2 overspeed, 3 overcurrent, 4 angle stop).
 
 ## Software angle stop
@@ -89,11 +89,11 @@ The Nano polls the Teensy for telemetry every 10-20 ms while its Bluetooth link 
 
 ## Temporary bench-testing changes
 
-The overcurrent trip is disabled and the debug line has an extra `TEMP enc raw ... status 0b...` encoder print. Both must be reverted before the device is used on a person. See [Temporary Bench-Testing Changes](../README.md#temporary-bench-testing-changes) in the repository README for why, the risks, and how to restore them.
+The overcurrent trip is disabled and the debug line has an extra `TEMP enc raw ... status 0b...` encoder print. Both must be reverted before the device is used on a person. See [Temporary Bench-Testing Changes](../../../README.md#temporary-bench-testing-changes) in the repository README for why, the risks, and how to restore them.
 
 ## Wiring
 
-Pin assignments and board-to-board connections for the Teensy 4.1 and Nano 33 BLE are in the [connection map](lib/pinMap/README.md).
+Pin assignments and board-to-board connections for the Teensy 4.1 and Nano 33 BLE are in the [connection map](PIN_MAP.md).
 
 ## Build
 
