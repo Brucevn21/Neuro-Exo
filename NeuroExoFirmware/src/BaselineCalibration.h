@@ -6,8 +6,8 @@
 namespace NeuroExoControl {
 
 // Joint torque the robot needs to move the relaxed limb + brace, recorded by
-// the calibration sweep per angle bin, travel direction and speed. The joint
-// isn't back-drivable, so patient effort is read as the gap between this
+// the calibration sweep per angle bin, travel direction and speed. Patient
+// effort is read as the gap between this
 // baseline and the torque the robot is actually commanding.
 //
 // Torques are "toward travel": positive = pushing in the direction of motion.

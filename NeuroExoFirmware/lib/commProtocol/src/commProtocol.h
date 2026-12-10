@@ -34,7 +34,7 @@ enum class Mode : uint8_t {
     Resistive = 0,  // Robot moves toward the target while the patient pushes against it
     Assistive = 1,  // Bicep workout: fixed-pace curl, pushing ahead of the pace is braked
     Neutral = 2,    // Robot-driven timed move (passive range of motion)
-    Calibrate = 3,  // Relaxed baseline sweep to the target and back
+    Calibrate = 3,  // Relaxed baseline sweep to the target and back (setting 1: to the patient's max)
     Demo = 4,       // No one attached: timed sweep 0 -> 70 -> 0 deg (target ignored)
     Home = 5        // Timed move to 0 deg (target ignored)
 };
@@ -51,7 +51,8 @@ constexpr uint8_t MAX_LEVEL = 3;
 
 struct __attribute__((packed)) ControlPacket {
     Mode mode = Mode::Neutral;
-    // Neutral/Demo/Home: Speed (0..2). Assistive/Resistive: level (1..3). Calibrate: unused (0).
+    // Neutral/Demo/Home: Speed (0..2). Assistive/Resistive: level (1..3).
+    // Calibrate: 0 = sweep to the target, 1 = patient moves to their max first (target unused).
     uint8_t setting = static_cast<uint8_t>(Speed::Medium);
     int16_t targetAngleDeg = 0;  // ignored by Demo and Home
 };

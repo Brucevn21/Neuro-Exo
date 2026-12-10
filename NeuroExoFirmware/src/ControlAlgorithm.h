@@ -29,8 +29,8 @@ enum class EstopReason {
 // Track (Neutral): robot supplies `assistance` x (PD + gravity) torque toward
 // the timed A->B trajectory, never pushing away from the target.
 //
-// The joint isn't back-drivable, so in the patient-driven modes the robot
-// always does the moving: it follows a moving reference whose speed the mode
+// In the patient-driven modes the robot always does the moving (so the
+// patient's push need not show up in the encoder): it follows a moving reference whose speed the mode
 // sets, and reads patient effort as the relaxed baseline torque (from the
 // calibration sweep) minus the torque it is commanding.
 //   PatientAssist (Assistive): bicep workout at a fixed pace; pushing ahead of
@@ -163,6 +163,7 @@ float ControlAlgorithm_UpdateEffort(const NeuroExoControl::ControlInput &in,
                                     NeuroExoControl::ControlOutput &out);
 // Assistive/Resistive creep or travel speed for a level, for trial time limits.
 float ControlAlgorithm_MinTrialSpeedRadPerSec(NeuroExoControl::AssistMode mode, float level);
+void ControlAlgorithm_ClearBaseline();  // Assistive/Resistive refused until the next calibration
 bool ControlAlgorithm_BaselineValid();
 bool ControlAlgorithm_BaselineCovers(float aRad, float bRad);
 // Prints the stored baseline's range, coverage and stiction to Serial.

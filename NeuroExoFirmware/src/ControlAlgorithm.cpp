@@ -14,8 +14,8 @@
  *   slows the joint down smoothly.
  *
  * Patient-driven modes (Assistive / Resistive) and Calibrate:
- *   The joint isn't back-drivable, so the patient can't move it and their push
- *   never shows up in the encoder at rest. The robot always does the moving:
+ *   The robot always does the moving (the patient's push need not show up in
+ *   the encoder at rest):
  *   a PID holds the joint on a moving reference (plus a feedforward of the
  *   calibrated baseline), and the mode picks the reference speed. Patient
  *   effort is the PDF's Option B estimate made from the robot's own command:
@@ -23,7 +23,7 @@
  *   i.e. how much less torque the robot needs than with the limb relaxed.
  *   Assistive:  bicep workout. The patient can back-drive the joint, so the
  *               reference is not dragged along when they get ahead: a stiff brake
- *               (capped at level * assistMaxBrake) holds them to a fixed pace, and
+ *               (capped at level * workoutMaxBrakeNm) holds them to a fixed pace, and
  *               with no push the arm creeps to the target. Sustained pushing
  *               against the motion aborts the trial.
  *   Resistive:  fixed speed; the robot adds at most level * resistMaxTorque
@@ -574,6 +574,10 @@ float ControlAlgorithm_MinTrialSpeedRadPerSec(NeuroExoControl::AssistMode mode, 
         case NeuroExoControl::AssistMode::Calibrate:     return cfg.calSlowRadPerSec;
         default:                                         return cfg.creepMinRadPerSec;
     }
+}
+
+void ControlAlgorithm_ClearBaseline() {
+    NeuroExoControl::gBaseline.reject();
 }
 
 bool ControlAlgorithm_BaselineValid() {

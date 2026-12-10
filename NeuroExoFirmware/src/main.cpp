@@ -38,7 +38,7 @@ float latStartDeg = 0.0f;
 volatile NeuroExoProtocol::Mode lastCommandedMode = NeuroExoProtocol::Mode::Neutral;
 volatile NeuroExoProtocol::Speed lastCommandedSpeed = NeuroExoProtocol::Speed::Medium;
 volatile uint8_t lastCommandedSetting = 0;      // raw setting byte, for logging
-volatile float effortLevel = 0.5f;              // Assistive/Resistive level, 0.1..0.9
+volatile float effortLevel = 0.5f;              // Assistive/Resistive level, EFFORT_LEVELS (0.1 / 0.5 / 1.0)
 volatile float patientEffortNm = 0.0f;          // latest effort estimate (effort modes)
 volatile float trialDir = 1.0f;                 // +1 / -1 travel direction of the trial
 volatile uint8_t i2cReceiveBuffer[32];
@@ -85,6 +85,19 @@ const float CALIBRATION_STALL_DEG = 0.5f;
 const uint32_t CALIBRATION_STALL_MS = 3000;
 volatile float calibrationMovedDeg = 0.0f;      // angle at the last real movement
 volatile uint32_t calibrationMovedMs = 0;
+
+// Calibrate setting 1 ("patient max"): the motor is off for CAL_MAX_WINDOW_MS while the patient
+// moves the back-drivable arm as far as they can; the furthest flexion (capped at the forward
+// limit) is the top of the range. The robot then returns to 0 deg (Neutral speed) and runs the
+// normal sweep 0 -> top. Under CAL_MAX_MIN_DEG the calibration ends without a baseline.
+const uint8_t CAL_SETTING_PATIENT_MAX = 1;
+const unsigned long CAL_MAX_WINDOW_MS = 10000;
+const float CAL_MAX_MIN_DEG = 20.0f;
+const NeuroExoProtocol::Speed CAL_RETURN_SPEED = NeuroExoProtocol::Speed::Medium;
+enum class CalPhase : uint8_t { None, MeasureMax, Return };
+volatile CalPhase calPhase = CalPhase::None;
+volatile float calMaxDeg = 0.0f;
+volatile bool calReturnArrived = false;  // Return reached 0 deg; the ISR holds it there
 
 // The Nano polls telemetry every 10-20 ms while its BLE link is up. If it goes quiet for
 // COMMAND_TIMEOUT_MS mid-trial (frozen, unplugged), no Stop could arrive, so end the trial.
@@ -318,6 +331,8 @@ void motorControlISR() {
         demoWaypoint++;
         interpolateEnd = DEMO_WAYPOINTS_DEG[demoWaypoint];
         interpInitialized = false;
+    } else if (motorMotionActive && calPhase == CalPhase::Return && atTarget) {
+        calReturnArrived = true;  // loop() starts the sweep from here; keep holding until then
     } else if (motorMotionActive && mode != NeuroExoProtocol::Mode::Calibrate && atTarget) {
         trialTargetReached = true;
         motorMotionActive = false;
@@ -338,6 +353,13 @@ void motorControlISR() {
         stopMotor();
         motorMotionActive = false;
         interpInitialized = false;
+        return;
+    }
+
+    if (calPhase == CalPhase::MeasureMax) {
+        // Motor off: the patient moves the back-drivable arm; keep the furthest flexion.
+        stopMotor();
+        calMaxDeg = fmaxf(calMaxDeg, encDeg);
         return;
     }
 
@@ -450,6 +472,138 @@ void requestEvent() {
 #endif
 }
 
+// Starts a trial from the current angle. Callers check motorMotionActive / E-stop first.
+bool beginTrial(NeuroExoProtocol::Mode mode, uint8_t setting, int16_t targetAngleDeg) {
+    float startDeg = encDeg;
+    uint8_t firstDemoWaypoint = 0;
+    if (mode == NeuroExoProtocol::Mode::Demo &&
+        fabsf(startDeg - DEMO_WAYPOINTS_DEG[0]) <= TIMED_TARGET_TOLERANCE_DEG) {
+        firstDemoWaypoint = 1;
+    }
+    float targetDeg = (float)targetAngleDeg;
+    if (mode == NeuroExoProtocol::Mode::Demo) {
+        targetDeg = DEMO_WAYPOINTS_DEG[firstDemoWaypoint];
+    } else if (mode == NeuroExoProtocol::Mode::Home) {
+        targetDeg = HOME_ANGLE_DEG;
+    }
+    if (!DISABLE_SAFETIES && (targetDeg > motorLimit.forwardLimit || targetDeg < motorLimit.backwardLimit)) {
+        Serial.println("[Teensy] Ignored: target outside the joint limits");
+        return false;
+    }
+    const float startOutsideDeg = degOutsideAngleStop(startDeg);
+    if (startOutsideDeg > 0.0f && mode == NeuroExoProtocol::Mode::Calibrate) {
+        if (startOutsideDeg > ANGLE_STOP_TOLERANCE_DEG) {
+            // The sweep returns to its start, which would trip the angle stop.
+            Serial.println("[Teensy] Ignored: joint outside the angle stop range, move it back before calibrating");
+            return false;
+        }
+        // Homing can rest a hair outside: sweep from the edge itself, not from out there.
+        startDeg = fminf(fmaxf(startDeg, ANGLE_STOP_MIN_DEG), ANGLE_STOP_MAX_DEG);
+    }
+    const float distanceRad = fabsf(targetDeg - startDeg) * RAD_PER_DEG;
+    const NeuroExoControl::AssistMode effortMode = effortModeFor(mode);
+    // Only Assistive/Resistive have a level (validated 1..3); setting 0 (Slow, Calibrate) must not index it.
+    const bool leveled = mode == NeuroExoProtocol::Mode::Assistive || mode == NeuroExoProtocol::Mode::Resistive;
+    const float level = leveled ? EFFORT_LEVELS[setting - 1] : 1.0f;
+    float speedDegPerSec = interpSpeedDegPerSec;
+    unsigned long moveMs = 0;
+
+    if (isTimedMode(mode)) {
+        speedDegPerSec = speedDegPerSecFor(static_cast<NeuroExoProtocol::Speed>(setting));
+        // Demo travels through every remaining waypoint at the same speed.
+        float travelDeg = fabsf(targetDeg - startDeg);
+        if (mode == NeuroExoProtocol::Mode::Demo) {
+            for (uint8_t i = firstDemoWaypoint + 1; i < DEMO_WAYPOINT_COUNT; ++i) {
+                travelDeg += fabsf(DEMO_WAYPOINTS_DEG[i] - DEMO_WAYPOINTS_DEG[i - 1]);
+            }
+        }
+        moveMs = (unsigned long)(1000.0f * travelDeg / speedDegPerSec);
+    } else if (mode == NeuroExoProtocol::Mode::Calibrate) {
+        if (distanceRad < CALIBRATION_MIN_RANGE_DEG * RAD_PER_DEG) {
+            Serial.println("[Teensy] Ignored: calibration range under 10 deg");
+            return false;
+        }
+        const NeuroExoControl::ControlConfig &cfg = ControlAlgorithm_GetConfig();
+        const float sweepSec = 2.0f * distanceRad / cfg.calSlowRadPerSec + 2.0f * distanceRad / cfg.calFastRadPerSec;
+        moveMs = (unsigned long)(sweepSec * 1000.0f) + 4 * CALIBRATION_PASS_MARGIN_MS;
+    } else {
+        if (!ControlAlgorithm_BaselineCovers(startDeg * RAD_PER_DEG, targetDeg * RAD_PER_DEG)) {
+            Serial.println("[Teensy] Ignored: no calibration covering this range (run Calibrate first)");
+            return false;
+        }
+        moveMs = (unsigned long)(1000.0f * distanceRad / ControlAlgorithm_MinTrialSpeedRadPerSec(effortMode, level));
+    }
+
+    noInterrupts();
+    lastCommandedMode = mode;
+    lastCommandedSetting = setting;
+    if (isTimedMode(mode)) {
+        lastCommandedSpeed = static_cast<NeuroExoProtocol::Speed>(setting);
+    }
+    effortLevel = level;
+    trialDir = targetDeg >= startDeg ? 1.0f : -1.0f;
+    demoWaypoint = firstDemoWaypoint;
+    interpolateEnd = targetDeg;
+    interpSpeedDegPerSec = speedDegPerSec;
+    interpInitialized = false;
+    trialTargetReached = false;
+    trialTimedOut = false;
+    trialLinkLost = false;
+    trialPatientResisting = false;
+    patientEffortNm = 0.0f;
+    angleStopAllowanceDeg = startOutsideDeg > 0.0f ? startOutsideDeg + ANGLE_STOP_RETURN_MARGIN_DEG : 0.0f;
+    if (!isTimedMode(mode)) {
+        ControlAlgorithm_BeginEffortTrial(effortMode, startDeg * RAD_PER_DEG, targetDeg * RAD_PER_DEG, level);
+        setPointInterpolated = startDeg;
+    }
+    trialStartMs = millis();
+    calibrationMovedDeg = encDeg;
+    calibrationMovedMs = trialStartMs;
+    trialTimeLimitMs = moveMs + TRIAL_TIMEOUT_MARGIN_MS;
+    motorMotionActive = true;
+#if LATENCY_LOG
+    latStartDeg = encDeg;
+    latArmed = true;
+#endif
+    interrupts();
+    switch (mode) {
+        case NeuroExoProtocol::Mode::Calibrate:
+            Serial.println("[Teensy] Calibration started - keep the arm relaxed");
+            break;
+        case NeuroExoProtocol::Mode::Demo:
+            Serial.println("[Teensy] Demo started - sweeping 0 -> 70 -> 0 deg, no one attached");
+            break;
+        case NeuroExoProtocol::Mode::Home:
+            Serial.println("[Teensy] Homing to 0 deg");
+            break;
+        default:
+            Serial.println("[Teensy] Trial started");
+            break;
+    }
+    return true;
+}
+
+void beginPatientMaxCalibration() {
+    ControlAlgorithm_ClearBaseline();  // a failed run must not report the previous calibration
+    noInterrupts();
+    lastCommandedMode = NeuroExoProtocol::Mode::Calibrate;
+    lastCommandedSetting = CAL_SETTING_PATIENT_MAX;
+    calPhase = CalPhase::MeasureMax;
+    calMaxDeg = encDeg;
+    calReturnArrived = false;
+    trialTargetReached = false;
+    trialTimedOut = false;
+    trialLinkLost = false;
+    trialPatientResisting = false;
+    patientEffortNm = 0.0f;
+    interpInitialized = false;
+    trialStartMs = millis();
+    trialTimeLimitMs = CAL_MAX_WINDOW_MS + TRIAL_TIMEOUT_MARGIN_MS;
+    motorMotionActive = true;
+    interrupts();
+    Serial.println("[Teensy] Calibration: motor off - move the arm as far as you can (10 s)");
+}
+
 void processI2CCommand() {
     uint8_t localBuffer[32];
     uint8_t localLength = 0;
@@ -520,110 +674,11 @@ void processI2CCommand() {
         return;
     }
 
-    float startDeg = encDeg;
-    uint8_t firstDemoWaypoint = 0;
-    if (packet.mode == NeuroExoProtocol::Mode::Demo &&
-        fabsf(startDeg - DEMO_WAYPOINTS_DEG[0]) <= TIMED_TARGET_TOLERANCE_DEG) {
-        firstDemoWaypoint = 1;
-    }
-    float targetDeg = (float)packet.targetAngleDeg;
-    if (packet.mode == NeuroExoProtocol::Mode::Demo) {
-        targetDeg = DEMO_WAYPOINTS_DEG[firstDemoWaypoint];
-    } else if (packet.mode == NeuroExoProtocol::Mode::Home) {
-        targetDeg = HOME_ANGLE_DEG;
-    }
-    if (!DISABLE_SAFETIES && (targetDeg > motorLimit.forwardLimit || targetDeg < motorLimit.backwardLimit)) {
-        Serial.println("[Teensy] Ignored: target outside the joint limits");
+    if (packet.mode == NeuroExoProtocol::Mode::Calibrate && packet.setting == CAL_SETTING_PATIENT_MAX) {
+        beginPatientMaxCalibration();
         return;
     }
-    const float startOutsideDeg = degOutsideAngleStop(startDeg);
-    if (startOutsideDeg > 0.0f && packet.mode == NeuroExoProtocol::Mode::Calibrate) {
-        if (startOutsideDeg > ANGLE_STOP_TOLERANCE_DEG) {
-            // The sweep returns to its start, which would trip the angle stop.
-            Serial.println("[Teensy] Ignored: joint outside the angle stop range, move it back before calibrating");
-            return;
-        }
-        // Homing can rest a hair outside: sweep from the edge itself, not from out there.
-        startDeg = fminf(fmaxf(startDeg, ANGLE_STOP_MIN_DEG), ANGLE_STOP_MAX_DEG);
-    }
-    const float distanceRad = fabsf(targetDeg - startDeg) * RAD_PER_DEG;
-    const NeuroExoControl::AssistMode effortMode = effortModeFor(packet.mode);
-    const float level = EFFORT_LEVELS[packet.setting - 1];  // validated 1..3 by the codec
-    float speedDegPerSec = interpSpeedDegPerSec;
-    unsigned long moveMs = 0;
-
-    if (isTimedMode(packet.mode)) {
-        speedDegPerSec = speedDegPerSecFor(static_cast<NeuroExoProtocol::Speed>(packet.setting));
-        // Demo travels through every remaining waypoint at the same speed.
-        float travelDeg = fabsf(targetDeg - startDeg);
-        if (packet.mode == NeuroExoProtocol::Mode::Demo) {
-            for (uint8_t i = firstDemoWaypoint + 1; i < DEMO_WAYPOINT_COUNT; ++i) {
-                travelDeg += fabsf(DEMO_WAYPOINTS_DEG[i] - DEMO_WAYPOINTS_DEG[i - 1]);
-            }
-        }
-        moveMs = (unsigned long)(1000.0f * travelDeg / speedDegPerSec);
-    } else if (packet.mode == NeuroExoProtocol::Mode::Calibrate) {
-        if (distanceRad < CALIBRATION_MIN_RANGE_DEG * RAD_PER_DEG) {
-            Serial.println("[Teensy] Ignored: calibration range under 10 deg");
-            return;
-        }
-        const NeuroExoControl::ControlConfig &cfg = ControlAlgorithm_GetConfig();
-        const float sweepSec = 2.0f * distanceRad / cfg.calSlowRadPerSec + 2.0f * distanceRad / cfg.calFastRadPerSec;
-        moveMs = (unsigned long)(sweepSec * 1000.0f) + 4 * CALIBRATION_PASS_MARGIN_MS;
-    } else {
-        if (!ControlAlgorithm_BaselineCovers(startDeg * RAD_PER_DEG, targetDeg * RAD_PER_DEG)) {
-            Serial.println("[Teensy] Ignored: no calibration covering this range (run Calibrate first)");
-            return;
-        }
-        moveMs = (unsigned long)(1000.0f * distanceRad / ControlAlgorithm_MinTrialSpeedRadPerSec(effortMode, level));
-    }
-
-    noInterrupts();
-    lastCommandedMode = packet.mode;
-    lastCommandedSetting = packet.setting;
-    if (isTimedMode(packet.mode)) {
-        lastCommandedSpeed = static_cast<NeuroExoProtocol::Speed>(packet.setting);
-    }
-    effortLevel = level;
-    trialDir = targetDeg >= startDeg ? 1.0f : -1.0f;
-    demoWaypoint = firstDemoWaypoint;
-    interpolateEnd = targetDeg;
-    interpSpeedDegPerSec = speedDegPerSec;
-    interpInitialized = false;
-    trialTargetReached = false;
-    trialTimedOut = false;
-    trialLinkLost = false;
-    trialPatientResisting = false;
-    patientEffortNm = 0.0f;
-    angleStopAllowanceDeg = startOutsideDeg > 0.0f ? startOutsideDeg + ANGLE_STOP_RETURN_MARGIN_DEG : 0.0f;
-    if (!isTimedMode(packet.mode)) {
-        ControlAlgorithm_BeginEffortTrial(effortMode, startDeg * RAD_PER_DEG, targetDeg * RAD_PER_DEG, level);
-        setPointInterpolated = startDeg;
-    }
-    trialStartMs = millis();
-    calibrationMovedDeg = encDeg;
-    calibrationMovedMs = trialStartMs;
-    trialTimeLimitMs = moveMs + TRIAL_TIMEOUT_MARGIN_MS;
-    motorMotionActive = true;
-#if LATENCY_LOG
-    latStartDeg = encDeg;
-    latArmed = true;
-#endif
-    interrupts();
-    switch (packet.mode) {
-        case NeuroExoProtocol::Mode::Calibrate:
-            Serial.println("[Teensy] Calibration started - keep the arm relaxed");
-            break;
-        case NeuroExoProtocol::Mode::Demo:
-            Serial.println("[Teensy] Demo started - sweeping 0 -> 70 -> 0 deg, no one attached");
-            break;
-        case NeuroExoProtocol::Mode::Home:
-            Serial.println("[Teensy] Homing to 0 deg");
-            break;
-        default:
-            Serial.println("[Teensy] Trial started");
-            break;
-    }
+    beginTrial(packet.mode, packet.setting, packet.targetAngleDeg);
 }
 
 void updateTelemetryFrame() {
@@ -727,6 +782,43 @@ void setup() {
     Serial.println();
 }
 
+// Advances Calibrate setting 1: max window -> return to 0 deg -> sweep 0 -> max.
+void stepPatientMaxCalibration() {
+    if (calPhase == CalPhase::None) {
+        return;
+    }
+    if (!motorMotionActive) {  // stopped, timed out, link lost or E-stop
+        calPhase = CalPhase::None;
+        return;
+    }
+    if (calPhase == CalPhase::MeasureMax && millis() - trialStartMs >= CAL_MAX_WINDOW_MS) {
+        const float topDeg = fminf(calMaxDeg, motorLimit.forwardLimit);
+        noInterrupts();
+        motorMotionActive = false;
+        calPhase = CalPhase::None;
+        interrupts();
+        Serial.print("[Teensy] Calibration: patient max ");
+        Serial.print(calMaxDeg, 1);
+        Serial.println(" deg");
+        if (topDeg < CAL_MAX_MIN_DEG) {
+            Serial.println("[Teensy] Calibration failed - the arm reached under 20 deg");
+            return;
+        }
+        calMaxDeg = topDeg;
+        calPhase = CalPhase::Return;
+        if (!beginTrial(NeuroExoProtocol::Mode::Home, static_cast<uint8_t>(CAL_RETURN_SPEED), 0)) {
+            calPhase = CalPhase::None;
+        }
+    } else if (calPhase == CalPhase::Return && calReturnArrived) {
+        noInterrupts();
+        motorMotionActive = false;
+        calPhase = CalPhase::None;
+        calReturnArrived = false;
+        interrupts();
+        beginTrial(NeuroExoProtocol::Mode::Calibrate, 0, (int16_t)lroundf(calMaxDeg));
+    }
+}
+
 void loop() {
     unsigned long currentTime = millis();
 
@@ -741,6 +833,7 @@ void loop() {
     if (timeLimitHit) {
         Serial.println("[Teensy] Trial aborted - time limit exceeded");
     }
+    stepPatientMaxCalibration();
     if (calibrationFinishedEvent) {
         calibrationFinishedEvent = false;
         Serial.println(ControlAlgorithm_BaselineValid()
