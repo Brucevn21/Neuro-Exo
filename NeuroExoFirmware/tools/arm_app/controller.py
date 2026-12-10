@@ -12,7 +12,7 @@ import time
 import uuid
 
 from devices import BluetoothDevice, SimulatedDevice
-from protocol import Command, Mode, Status, end_reason
+from protocol import CAL_MIN_RANGE, CAL_PATIENT_MAX, MAX_ANGLE, Command, Mode, Status, end_reason
 
 CSV_COLUMNS = ["elapsed_ms", "host_timestamp_utc", "current_position_deg",
                "current_A", "patient_effort_Nm", "status", "requested_mode",
@@ -88,6 +88,7 @@ class Controller:
         self.logging_failed = False
         self.trial_started = None
         self.cal_start = None
+        self.cal_peak = 0  # furthest angle seen in the current calibration
         self.cal_range = None  # (lo, hi) of the last calibration this app saw complete
         self.after_home = None  # calibration waiting for its Home move to reach 0 deg
 
@@ -153,7 +154,9 @@ class Controller:
         if command.mode in (Mode.ASSISTIVE, Mode.RESISTIVE) and not self.sample.status & Status.CALIBRATED:
             raise ValueError("Calibrate the intended range before an assistive or resistive trial")
         homing = home_first and command.mode == Mode.CALIBRATE and abs(self.sample.angle) > 1
-        if command.mode == Mode.CALIBRATE and abs(command.target - (0 if homing else self.sample.angle)) < 10:
+        patient_max = command.mode == Mode.CALIBRATE and command.setting == CAL_PATIENT_MAX
+        if (command.mode == Mode.CALIBRATE and not patient_max
+                and abs(command.target - (0 if homing else self.sample.angle)) < 10):
             raise ValueError("Calibration needs at least 10 degrees of travel")
         if command.mode in (Mode.ASSISTIVE, Mode.RESISTIVE) and self.cal_range:
             # Firmware allows 2 deg of slack past the swept range; telemetry angles are whole degrees.
@@ -171,7 +174,9 @@ class Controller:
             self.after_home, command = command, Command(Mode.HOME, 0, 0)
         self.command = command
         if command.mode == Mode.CALIBRATE:
-            self.cal_start = min(max(self.sample.angle, 0), 90)  # firmware sweeps from the 0-90 edge
+            # Firmware sweeps from the 0-90 edge; with the patient's max it returns to 0 deg first.
+            self.cal_start = 0 if patient_max else min(max(self.sample.angle, 0), 90)
+            self.cal_peak = 0
         self.pending, self.pending_at = "start", now
         self.stop_reason = None
         self.logging_failed = False
@@ -217,6 +222,8 @@ class Controller:
                 if not self.logging_failed:
                     self.message = "Trial running."
             self.history.append((round(now - self.trial_started, 3), sample.angle, sample.effort_nm))
+            if self.command and self.command.mode == Mode.CALIBRATE:
+                self.cal_peak = max(self.cal_peak, sample.angle)
         if self.recorder:
             try:
                 self.recorder.append(sample, now)
@@ -229,8 +236,11 @@ class Controller:
                 if calibrating and terminal == "device_stopped":
                     terminal = "calibration_complete" if sample.status & Status.CALIBRATED else "calibration_failed"
                 reason = terminal if terminal in ("safety_fault", "patient_resisting", "trial_timeout", "invalid_command", "nano_link_lost") else self.stop_reason or terminal
+                patient_max = calibrating and self.command.setting == CAL_PATIENT_MAX
                 if reason == "calibration_complete":
-                    self.cal_range = tuple(sorted((self.cal_start, self.command.target)))
+                    # Patient max: the sweep top is their furthest flexion, capped like the firmware.
+                    top = min(self.cal_peak, MAX_ANGLE) if patient_max else self.command.target
+                    self.cal_range = tuple(sorted((self.cal_start, top)))
                 self._finish(reason)
                 if self.after_home and self.command and self.command.mode == Mode.HOME:
                     queued, self.after_home = self.after_home, None
@@ -241,6 +251,9 @@ class Controller:
                         self.message += " Calibration not started."
                 if calibrating and reason in CALIBRATION_MESSAGES and self.message.startswith("Trial saved"):
                     self.message = CALIBRATION_MESSAGES[reason]
+                    if reason == "calibration_failed" and patient_max and self.cal_peak < CAL_MIN_RANGE:
+                        self.message = (f"Calibration failed: the arm reached only {self.cal_peak:.0f}°. "
+                                        f"Move it at least {CAL_MIN_RANGE}° during the 10 s window.")
             self.trial_started = None
             if self.pending == "stop" and self.stop_written:
                 self.pending = None
@@ -389,8 +402,8 @@ class Runtime:
                 await getattr(self.controller, action)(**kwargs)
                 return {"ok": True}
             except Exception as exc:
-                self.controller.message = str(exc)
-                return {"ok": False, "error": str(exc)}
+                self.controller.message = str(exc) or type(exc).__name__
+                return {"ok": False, "error": str(exc) or type(exc).__name__}
 
         return asyncio.run_coroutine_threadsafe(invoke(), self.loop)
 

@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroExo app (laptop stand-in)</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1523; --panel:#112236; --line:#24364b; --text:#e3edf7; --muted:#91a6bc;
+          --teal:#49c8b7; --amber:#f5bb69; --red:#e05252; --blue:#4c8fe0; font-family: system-ui, sans-serif; }
+  * { box-sizing: border-box }
+  body { margin: 0; background: var(--bg); color: var(--text) }
+  main { max-width: 460px; margin: auto; padding: 12px 14px 40px }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px }
+  h1 { font-size: 20px; margin: 0 } h2 { font-size: 18px; margin: 4px 0 10px; color: var(--teal) }
+  .pill { font-size: 13px; padding: 3px 10px; border-radius: 99px; background: var(--line) }
+  .pill.connected { background: #1f5f4f } .pill.reconnecting, .pill.scanning { background: #6b4b1a }
+  .banner { padding: 10px 12px; border-radius: 10px; margin: 6px 0; display: none; gap: 8px; align-items: center }
+  .banner.show { display: flex } .banner span { flex: 1 }
+  .warn { background: #6b4b1a } .err { background: #6e2020 }
+  nav { display: flex; gap: 6px; margin: 10px 0; flex-wrap: wrap }
+  nav button { flex: 1; background: var(--panel); border: 1px solid var(--line) }
+  nav button.on { border-color: var(--teal); color: var(--teal) }
+  section { display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px }
+  section.on { display: block }
+  button { font: inherit; color: var(--text); background: var(--line); border: 0; border-radius: 10px; padding: 10px 12px; cursor: pointer }
+  button:disabled { opacity: .4; cursor: default }
+  .primary { background: var(--teal); color: #062019; font-weight: 700 }
+  .stop { background: var(--red); font-weight: 800; font-size: 20px; width: 100%; padding: 16px; margin-top: 12px }
+  .row { display: flex; gap: 8px; margin: 8px 0 } .row > * { flex: 1 }
+  .muted { color: var(--muted); font-size: 14px }
+  .big { font-size: 24px; font-weight: 700; text-align: center; margin: 10px 0 4px }
+  .center { text-align: center }
+  .choices button.on { background: var(--teal); color: #062019 }
+  label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 14px }
+  input { font: inherit; width: 100%; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text) }
+  .game { display: flex; justify-content: center; gap: 30px; margin: 12px 0 }
+  .track { position: relative; width: 56px; height: 260px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line) }
+  .dot { position: absolute; left: 50%; width: 38px; height: 38px; border-radius: 50%; transform: translate(-50%, 50%); transition: bottom .1s }
+  .player { background: var(--amber) } .target { background: transparent; border: 4px solid var(--teal) }
+  .bubble { background: var(--line); border-radius: 10px; padding: 8px 12px; margin: 8px 0; display: none } .bubble.show { display: block }
+  .lights { display: flex; justify-content: space-around; margin: 10px 0 }
+  .light { text-align: center; font-size: 12px; color: var(--muted) }
+  .light i { display: block; width: 16px; height: 16px; border-radius: 50%; margin: 0 auto 4px; background: #3a4a5c }
+  .bar { height: 14px; background: var(--bg); border-radius: 7px; overflow: hidden; border: 1px solid var(--line) }
+  .bar div { height: 100%; background: var(--teal); width: 0 }
+  .chan { display: grid; grid-template-columns: 70px 1fr 70px; gap: 6px; align-items: center; font-size: 14px; margin: 4px 0 }
+  pre { background: var(--bg); border-radius: 8px; padding: 8px; font-size: 12px; max-height: 180px; overflow: auto; white-space: pre-wrap }
+  details { margin-top: 14px }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>NeuroExo</h1><span id="link" class="pill">…</span></header>
+  <div id="reconnect" class="banner warn"><span>Reconnecting to the BeagleBone…</span></div>
+  <div id="armErr" class="banner err"><span id="armErrText"></span>
+    <button id="clearFault" style="display:none">Clear fault</button><button id="dismissErr">Dismiss</button></div>
+
+  <nav>
+    <button data-tab="therapy" class="on">Therapy</button>
+    <button data-tab="arm">Arm Check</button>
+    <button data-tab="eeg">EEG Check</button>
+    <button data-tab="settings">Settings</button>
+    <button data-tab="svm">Train SVM</button>
+  </nav>
+
+  <!-- Therapy session (therapytrials.jsx) -->
+  <section id="therapy" class="on">
+    <div id="stageTitle" class="big">Ready</div>
+    <div id="stageText" class="muted center">Check the settings, put the headset on, then start.</div>
+    <div id="imp" class="muted center"></div>
+    <div id="game" class="game" style="display:none">
+      <div class="center"><div class="track"><div id="target" class="dot target"></div><div id="player" class="dot player"></div></div><div class="muted">Arm</div></div>
+    </div>
+    <div id="effort" class="center muted"></div>
+    <div id="trialEnd" class="bubble center"></div>
+    <div id="trialCount" class="center muted"></div>
+    <div id="survey" style="display:none"></div>
+    <pre id="files" style="display:none"></pre>
+    <div class="row"><button id="start" class="primary">Start session</button><button id="next" disabled>Next Stage</button></div>
+    <button id="saveData" class="primary" style="display:none;width:100%">Save Data</button>
+    <button class="stop" data-stop>STOP</button>
+  </section>
+
+  <!-- Arm Check (arm.jsx on the arm-integration branch) -->
+  <section id="arm">
+    <h2>Arm Check</h2>
+    <div class="lights">
+      <div class="light"><i id="l0"></i>Connected</div><div class="light"><i id="l1"></i>Calibrated</div>
+      <div class="light"><i id="l3"></i>Moving</div><div class="light"><i id="l2"></i>Fault</div>
+    </div>
+    <div id="armMsg" class="center">Connecting to the arm…</div>
+    <label>Arm position</label><div class="bar"><div id="armPos"></div></div>
+    <div class="row">
+      <button data-arm="ARM_HOME">Home</button>
+      <button data-arm="ARM_CALIBRATE" data-confirm="The arm moves to 0°, then the patient moves it as far as they can for 10 s, then the arm sweeps that range by itself. Patient attached and relaxed?">Calibrate</button>
+      <button data-arm="ARM_DEMO" data-confirm="Demo sweeps 0° → 70° → 0° by itself. Only run it with NO ONE attached to the arm.">Demo</button>
+    </div>
+    <button class="stop" id="armStop">STOP ARM</button>
+  </section>
+
+  <!-- EEG Check (eeg.jsx) -->
+  <section id="eeg">
+    <h2>EEG Check</h2>
+    <div class="muted">Live values from the 8 EEG channels.</div>
+    <div id="chans"></div>
+  </section>
+
+  <!-- Clinician settings (settings-clin.jsx); saved on this laptop instead of the cloud -->
+  <section id="settings">
+    <h2>Settings</h2>
+    <label>Trials per block</label><input id="Random">
+    <label>Blocks per day</label><input id="Blockspd">
+    <label>Fixation period (s)</label><input id="FixationPeriod">
+    <label>Procedure</label><div class="row choices" data-key="Procedure" data-opts="Training,Testing,Tutorial"></div>
+    <label>Mode</label><div class="row choices" data-key="Mode" data-opts="free,Position Follow,Resistive,Assistive"></div>
+    <div id="modeHelp" class="muted"></div>
+    <label>Level</label><div class="row choices" data-key="Level" data-opts="low,medium,high"></div>
+    <div id="levelHelp" class="muted"></div>
+    <label>Hand</label><div class="row choices" data-key="Hand" data-opts="Left,Right"></div>
+    <label>Task</label><div class="row choices" data-key="Task" data-opts="tracking,centerout,Bend Elbow,Straighten Elbow"></div>
+    <div class="muted" style="margin-top:10px">Saved on this laptop. Sent to the BeagleBone when a session or training starts.</div>
+  </section>
+
+  <!-- Train SVM (svm.jsx + train-svm.jsx) -->
+  <section id="svm">
+    <h2>Train SVM</h2>
+    <div class="muted">Sends the settings, then trains the model on the BeagleBone from the Training sessions.</div>
+    <div class="row"><button id="train" class="primary">Train model</button><button data-stop>Stop</button></div>
+    <div id="svmProgress" class="center"></div>
+  </section>
+
+  <details><summary class="muted">BeagleBone messages</summary><pre id="log"></pre></details>
+</main>
+
+<script>
+const token = location.hash.slice(1);
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function send(command) {
+  const r = await fetch("/send", { method: "POST", headers: { "X-Token": token }, body: JSON.stringify({ command }) });
+  if (!r.ok) { showArmError("Not sent: " + (await r.text())); throw new Error("send failed"); }
+}
+async function save(name, text) {
+  await fetch("/save", { method: "POST", headers: { "X-Token": token }, body: JSON.stringify({ name, text }) });
+}
+function log(line) { const l = $("log"); l.textContent = (l.textContent + line + "\n").slice(-6000); l.scrollTop = 1e9; }
+
+// ---------- settings (same keys and order as the app's cloud record) ----------
+const MODE_HELP = {
+  free: "No motor: the patient moves the arm freely; the app only shows the position.",
+  "Position Follow": "The robot moves the patient's arm to the target at a steady speed.",
+  Resistive: "The robot moves toward the target while the patient pushes against it.",
+  Assistive: "A paced curl the patient drives; the arm brakes if they get ahead of the pace.",
+};
+const LEVEL_HELP = {
+  Resistive: { low: "Pushes up to 10% of motor torque.", medium: "Pushes up to 50% of motor torque.", high: "Pushes up to 100% of motor torque." },
+  Assistive: { low: "Brake up to 0.6 N·m.", medium: "Brake up to 3 N·m.", high: "Brake up to 6 N·m." },
+};
+const settings = Object.assign({ Random: "20", Blockspd: "10", FixationPeriod: "4", Procedure: "Testing",
+  Mode: "Position Follow", Level: "low", Task: "tracking", Hand: "Right" }, JSON.parse(localStorage.neuroexoSettings || "{}"));
+function storeSettings() { localStorage.neuroexoSettings = JSON.stringify(settings); renderSettings(); }
+function renderSettings() {
+  for (const k of ["Random", "Blockspd", "FixationPeriod"]) $(k).value = settings[k];
+  document.querySelectorAll(".choices").forEach((row) => {
+    row.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.textContent === settings[row.dataset.key]));
+  });
+  $("modeHelp").textContent = MODE_HELP[settings.Mode] || "";
+  $("levelHelp").textContent = (LEVEL_HELP[settings.Mode] || {})[settings.Level] || "";
+}
+document.querySelectorAll(".choices").forEach((row) => {
+  for (const opt of row.dataset.opts.split(",")) {
+    const b = document.createElement("button"); b.textContent = opt;
+    b.onclick = () => { settings[row.dataset.key] = opt; storeSettings(); };
+    row.appendChild(b);
+  }
+});
+for (const k of ["Random", "Blockspd", "FixationPeriod"]) $(k).onchange = (e) => { settings[k] = e.target.value.trim(); storeSettings(); };
+renderSettings();
+const settingsCommand = () => "SEND_SETTINGS:" + ["Random", "Blockspd", "FixationPeriod", "Procedure", "Mode", "Level", "Task", "Hand"]
+  .map((k) => k + "=" + settings[k]).join(";");
+
+// ---------- tabs: entering/leaving a check screen sends what the app's screens send ----------
+const ENTER = { arm: () => send("DEBUG_ARM"), eeg: () => send("DEBUG_EEG") };
+const LEAVE = { arm: () => send("ARM_CHECK_END"), eeg: () => send("EMERGENCY_STOP") };
+let tab = "therapy";
+document.querySelectorAll("nav button").forEach((b) => b.onclick = async () => {
+  if (b.dataset.tab === tab) return;
+  if (LEAVE[tab]) LEAVE[tab]().catch(() => {});
+  tab = b.dataset.tab;
+  document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll("section").forEach((s) => s.classList.toggle("on", s.id === tab));
+  if (ENTER[tab]) ENTER[tab]().catch(() => {});
+});
+
+// ---------- banners (BLEContext.jsx) ----------
+function showArmError(text) { $("armErrText").textContent = text; $("armErr").classList.add("show"); }
+$("dismissErr").onclick = () => $("armErr").classList.remove("show");
+$("clearFault").onclick = () => {
+  if (confirm("Clear the arm's safety fault? Only do this once the cause is fixed and the patient is safe.")) send("CLEAR_FAULT");
+};
+
+// ---------- therapy session ----------
+const STAGES = {
+  "therapy_stage=prepareformax": ["Getting the arm ready", "The arm is moving to its start position. Keep your arm relaxed.", "arm"],
+  "therapy_stage=max": ["Bend your arm as far as you can", "The motor is off. Hold your furthest point, then relax.", "arm"],
+  "therapy_stage=calibrating": ["Relax your arm", "The arm is moving by itself to learn your range. Don't push or pull. This takes about a minute.", "arm"],
+  "therapy_stage=fixate": ["Fixate on target", "", "game"],
+  "therapy_stage=imagine": ["Imagine the movement.", "", "game"],
+  "therapy_stage=move": ["Move to target", "", "game"],
+  "therapy_stage=done": ["Trials Completed!", "Great job! Your data is ready to be saved.", "done"],
+};
+const TRIAL_END_TEXT = {
+  target_reached: "Target reached", patient_resisting: "Stopped: you pushed against the arm",
+  safety_fault: "Stopped by a safety check", trial_timeout: "Time ran out for this trial",
+  nano_link_lost: "Lost the link to the arm",
+};
+let stage = "idle", trials = 0, position = 0, targetPct = null, trialEndTimer, fileCollector = null;
+
+function setStage(title, text, view) {
+  $("stageTitle").textContent = title; $("stageText").textContent = text;
+  $("game").style.display = view === "game" || view === "arm" ? "flex" : "none";
+  $("target").style.display = view === "game" && targetPct !== null ? "block" : "none";
+  $("saveData").style.display = view === "done" ? "block" : "none";
+}
+function drawPlayer() {
+  $("player").style.bottom = Math.min(Math.max(position, 0), 100) * 2.2 + 10 + "px";
+  if (targetPct !== null) $("target").style.bottom = Math.min(Math.max(targetPct, 0), 100) * 2.2 + 10 + "px";
+  if (stage === "therapy_stage=move" && targetPct !== null && Math.abs(position - targetPct) < 5) $("stageText").textContent = "Great Job!";
+  $("armPos").style.width = Math.min(Math.max(position, 0), 100) + "%";
+}
+
+$("start").onclick = async () => {
+  await send(settingsCommand());          // 1. settings
+  await send("START_IMP");                // 2. impedance check
+  stage = "impedance"; trials = 0; $("trialCount").textContent = "";
+  setStage("Testing Headset", "Make sure headset is on properly before proceeding!", "");
+  $("start").disabled = true; $("next").disabled = false;
+};
+$("next").onclick = async () => {        // the app's "Next Stage"
+  $("next").disabled = true;
+  await send("STOP_IMP"); await sleep(1000); await send("START_SEQUENCE");
+  stage = "sequence"; $("imp").textContent = "";
+  setStage("Starting…", "The BeagleBone is recording a baseline.", "");
+};
+document.querySelectorAll("[data-stop]").forEach((b) => b.onclick = async () => {
+  await send("EMERGENCY_STOP");
+  stage = "idle"; setStage("Stopped", "The session was stopped.", "");
+  $("start").disabled = false; $("next").disabled = true;
+});
+
+// Survey then file transfer (stages 10 and 11 in the app); saved here instead of uploaded.
+const QUESTIONS = ["Was the NeuroExo™ System easy to use?", "Would you like to use this system frequently?",
+  "Do you feel very confident using the system?", "What was your level of effort?",
+  "Did you feel the system predicted your arm movements correctly?"];
+$("saveData").onclick = () => {
+  $("saveData").style.display = "none";
+  const s = $("survey"); s.style.display = "block";
+  s.innerHTML = "<h2>Post-Trial Survey</h2>" + QUESTIONS.map((q, i) =>
+    `<label>${q}</label><div class="row choices">${[1, 2, 3, 4, 5].map((n) => `<button data-q="${i}">${n}</button>`).join("")}</div>`).join("") +
+    '<button id="submitSurvey" class="primary" style="width:100%;margin-top:10px">Submit Survey</button>';
+  const answers = {};
+  s.querySelectorAll("[data-q]").forEach((b) => b.onclick = () => {
+    answers[QUESTIONS[b.dataset.q]] = +b.textContent;
+    s.querySelectorAll(`[data-q="${b.dataset.q}"]`).forEach((x) => x.classList.toggle("on", x === b));
+  });
+  $("submitSurvey").onclick = async () => {
+    s.style.display = "none";
+    await save("survey.json", JSON.stringify({ settings, answers }, null, 2));
+    collectFiles();
+  };
+};
+async function collectFiles() {
+  setStage("Save Data Screen", "Status: Receiving data", "");
+  const pre = $("files"); pre.style.display = "block"; pre.textContent = "";
+  let current = "", n = 0;
+  fileCollector = async (text) => {
+    if (text.startsWith("END_TRIAL")) { if (current) await save(`trial_${++n}.txt`, current); current = ""; return; }
+    if (text === "EOF") { fileCollector = null; $("stageText").textContent = `Saved ${n} trial file(s) on this laptop.`; return; }
+    current += text + "\n"; pre.textContent = current.slice(-500);
+  };
+  await send("SEND_ALL_FILES");
+}
+
+// ---------- every BeagleBone update, parsed like the app ----------
+function handle(text) {
+  log(text);
+  if (fileCollector) return fileCollector(text);
+  const parts = text.split(";").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 8 && parts.every((p) => !isNaN(parseFloat(p)))) return showChannels(parts.map(parseFloat));
+  for (const cmd of text.split(" ").filter(Boolean)) {
+    const lower = cmd.toLowerCase(), value = cmd.split("=")[1];
+    if (STAGES[lower]) {
+      stage = lower; const [t, x, v] = STAGES[lower]; setStage(t, x, v);
+      if (lower === "therapy_stage=move") $("trialCount").textContent = `Trial ${++trials} of ${settings.Random}`;
+    } else if (/^blink[1-5]$/.test(lower)) {
+      setStage("Stare at the dot for 1 minute", `Baseline ${lower.slice(5)} of 5`, "");
+    } else if (lower.startsWith("position=")) { position = parseFloat(value); drawPlayer(); }
+    else if (lower.startsWith("target=")) { targetPct = parseFloat(value); drawPlayer(); }
+    else if (cmd.startsWith("effort=")) $("effort").textContent = "Your push: " + parseFloat(value).toFixed(1) + " N·m";
+    else if (cmd.startsWith("trial_end=")) {
+      $("effort").textContent = "";
+      const b = $("trialEnd"); b.textContent = TRIAL_END_TEXT[value] || value; b.classList.add("show");
+      clearTimeout(trialEndTimer); trialEndTimer = setTimeout(() => b.classList.remove("show"), 5000);
+    } else if (cmd.startsWith("arm_error=")) showArmError(value.replace(/_/g, " "));
+    else if (cmd === "arm_fault=1") { $("clearFault").style.display = ""; showArmError("Safety fault: the arm stopped itself."); }
+    else if (cmd === "arm_fault=0") { $("clearFault").style.display = "none"; $("armErr").classList.remove("show"); }
+    else if (cmd.startsWith("arm_state=")) {
+      const s = value.split(",").map((v) => v === "1");
+      ["l0", "l1", "l2", "l3"].forEach((id, i) => $(id).style.background = s[i] ? (i === 2 ? "var(--red)" : i === 3 ? "var(--blue)" : "var(--teal)") : "");
+      document.querySelectorAll("[data-arm]").forEach((b) => b.disabled = s[2] || s[3]);
+    } else if (cmd.startsWith("arm_msg=")) $("armMsg").textContent = value.replace(/_/g, " ");
+    else if (/progress=/i.test(cmd)) $("svmProgress").textContent = cmd.replace(/_/g, " ");
+  }
+}
+function showChannels(values) {
+  if (stage === "impedance") $("imp").textContent = "Impedance: " + values.map((v) => v.toFixed(0)).join("  ");
+  $("chans").innerHTML = values.map((v, i) =>
+    `<div class="chan"><span>Ch ${i + 1}</span><div class="bar"><div style="width:${Math.min(Math.abs(v), 100)}%"></div></div><span>${v.toFixed(1)}</span></div>`).join("");
+}
+
+// ---------- Arm Check buttons ----------
+document.querySelectorAll("[data-arm]").forEach((b) => b.onclick = () => {
+  if (!b.dataset.confirm || confirm(b.dataset.confirm)) send(b.dataset.arm);
+});
+$("armStop").onclick = () => send("ARM_STOP");
+
+// ---------- Train SVM ----------
+$("train").onclick = async () => { await send(settingsCommand()); await send("TRAIN_SVM"); $("svmProgress").textContent = "Training…"; };
+
+// ---------- link to the BeagleBone (reconnects like the app) ----------
+const events = new EventSource("/events?t=" + token);
+events.addEventListener("link", (e) => {
+  $("link").textContent = e.data; $("link").className = "pill " + e.data;
+  $("reconnect").classList.toggle("show", e.data !== "connected");
+});
+events.addEventListener("data", (e) => handle(e.data));
+</script>
+</body>
+</html>

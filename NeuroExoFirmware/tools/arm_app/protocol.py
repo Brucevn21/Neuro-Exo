@@ -8,6 +8,8 @@ SERVICE_UUID = "0000180c-0000-1000-8000-00805f9b34fb"
 COMMAND_UUID = "00002a56-0000-1000-8000-00805f9b34fb"
 TELEMETRY_UUID = "00002a57-0000-1000-8000-00805f9b34fb"
 MIN_ANGLE, MAX_ANGLE = -150, 80
+CAL_PATIENT_MAX = 1  # Calibrate setting: patient moves to their max first; target ignored
+CAL_MIN_RANGE = 20   # patient max under this fails
 
 
 class Mode(IntEnum):
@@ -59,12 +61,13 @@ class Command:
         if mode in (Mode.ASSISTIVE, Mode.RESISTIVE):
             valid = 1 <= self.setting <= 3
         elif mode == Mode.CALIBRATE:
-            valid = self.setting == 0
+            valid = self.setting in (0, CAL_PATIENT_MAX)
         else:
             valid = 0 <= self.setting <= 2
         if not valid:
             raise ValueError("Invalid setting for this mode")
-        target = 0 if mode in (Mode.DEMO, Mode.HOME) else self.target
+        patient_max = mode == Mode.CALIBRATE and self.setting == CAL_PATIENT_MAX
+        target = 0 if mode in (Mode.DEMO, Mode.HOME) or patient_max else self.target
         return frame(0x10, struct.pack(">BBh", mode, self.setting, target))
 
 

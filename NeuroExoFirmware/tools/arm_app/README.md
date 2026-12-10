@@ -48,7 +48,7 @@ The device chain is:
 
 ```text
 Windows desktop UI ─┐
-                   ├─ Python controller ─ BLE ─ Nano 33 BLE ─ BitBus ─ Teensy
+                   ├─ Python controller ─ BLE ─ Nano 33 BLE ─ I2C ─ Teensy
 Phone browser ──────┘
        local Wi-Fi
 ```
@@ -168,6 +168,28 @@ The local server uses HTTP, so use a trusted private network. Do not forward
 this port to the Internet. If the phone loses Wi-Fi, its display becomes
 offline; use the computer to control the ongoing session.
 
+## BeagleBone and phone-app tools
+
+The same controller is reused outside the desktop app:
+
+- **`brain_bridge.py`**: lets the BeagleBone's EEG app (Brain-eNet, C++) drive the arm with
+  one-line requests on `127.0.0.1:12000` (`CONNECT`, `START <mode> <setting> <target>`, `STOP`,
+  `STATUS`; full syntax in the file's header). It runs the same `Controller`, so the safety
+  checks, home-before-calibrate and CSV logging all apply. On the BeagleBone it is deployed to
+  `~/neuroexo_arm/` with `controller.py`, `devices.py` and `protocol.py`, and runs as the
+  systemd service `neuroexo-arm-bridge`. Copy all four files again after changing any of them.
+  It can also run on the laptop with the port tunnelled to the BeagleBone
+  (`ssh -R 127.0.0.1:12000:127.0.0.1:12000 debian@192.168.7.2`).
+- **`phone_sim.py`**: a laptop stand-in for the phone app. It connects over BLE to the
+  BeagleBone (`beagleboneBLE`), sends the app's exact command strings (`SEND_SETTINGS:…`,
+  `START_IMP`, `START_SEQUENCE`, `EMERGENCY_STOP`, …) and prints the BeagleBone's `key=value`
+  updates. Type `settings`, `imp`, `next`, `run`, `stop` or `q`; see the file's header.
+- **`NEUROEXO_BT_ADAPTER`**: selects the Bluetooth adapter Bleak uses: `hciN`, or `usb` for the
+  first USB adapter. The BeagleBone's built-in radio cannot be connected to the phone and the
+  Nano at the same time, so the bridge uses a USB adapter there.
+
+See [CONTEXT.md](../../../CONTEXT.md) for how these fit into the whole system.
+
 ## Checks
 
 From this folder:
@@ -176,7 +198,7 @@ From this folder:
 py -3 -m unittest discover -s tests -v
 ```
 
-The checks exercise protocol reference vectors, corrupt telemetry, command
+The checks (including `tests/test_brain_bridge.py` for the bridge's line protocol) exercise protocol reference vectors, corrupt telemetry, command
 gating, recording, Stop confirmation, interrupted-trial recovery, simulator
 behavior, mobile authentication, and the HTTP start/stop/CSV download flow.
 They require permission to bind a temporary localhost socket, and do not

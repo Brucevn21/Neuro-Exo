@@ -122,6 +122,25 @@ class ControllerTests(unittest.IsolatedAsyncioTestCase):
         self.controller.on_sample(self.idle)
         self.assertEqual(self.controller.trials[0]["result"], "operator_stop")
 
+    async def test_patient_max_calibration(self):
+        self.assertEqual(Command(Mode.CALIBRATE, 1, 55).encode(), Command(Mode.CALIBRATE, 1, 0).encode())
+        with self.assertRaises(ValueError):
+            Command(Mode.CALIBRATE, 2, 0).encode()
+        # Target is ignored and needs no travel; the range is 0 .. furthest angle reached.
+        await self.controller.start("calibrate", 1, 0)
+        for angle in (5, 52, 30, 0, 52, 0):
+            self.controller.on_sample(self.active(angle))
+        self.controller.on_sample(Telemetry(0, 0, Status.CALIBRATED, 0))
+        self.assertEqual(self.controller.trials[0]["result"], "calibration_complete")
+        self.assertEqual(self.controller.cal_range, (0, 52))
+        # Too small a max: firmware ends with no baseline, and the message says why.
+        await self.controller.start("calibrate", 1, 0)
+        self.controller.on_sample(self.active(12))
+        self.controller.on_sample(Telemetry(12, 0, Status(0), 0))
+        self.assertEqual(self.controller.trials[0]["result"], "calibration_failed")
+        self.assertIn("only 12°", self.controller.message)
+        self.assertIsNone(self.controller.cal_range)
+
     async def test_calibrate_homes_first(self):
         self.controller.on_sample(Telemetry(30, 0, Status(0), 0))
         await self.controller.start("calibrate", 0, 60)
