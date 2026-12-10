@@ -26,7 +26,8 @@ I2C command ─▶ main.cpp trial logic ─▶ ControlAlgorithm (torque, N·m) �
 - **Command:** `Vc = (I / 3.29 A) · 3.3 V`, sign selects the DIR pin; the ESCON maps |Vc| onto
   10–90 % PWM duty. Motor is disabled whenever no trial runs (the gearbox holds the arm).
 - **Angle:** AS5045 12-bit magnetic encoder (0.088° steps), degrees, 0° = arm straight,
-  flexion positive. Readings that fail parity/overflow or jump > 5° are rejected; 5 rejects
+  flexion positive. Zero is `encOffset` in `main.cpp` (re-zeroed 2026-12-10 at the arm's lowest point:
+  new offset = old offset + the angle it read there). Readings that fail parity/overflow or jump > 5° are rejected; 5 rejects
   in a row re-seed the encoder and latch an E-stop if a trial is running.
 - **Velocity:** encoder difference over a 50 ms window (25 samples × 2 ms). Falls back to the
   ESCON speed monitor (AN2) right after encoder rejects or before the window fills.

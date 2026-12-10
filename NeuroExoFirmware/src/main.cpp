@@ -128,7 +128,7 @@ unsigned int encBinary;
 float encRaw;
 volatile float encDeg = 0.0f;
 float encRange[2] = {180, -180};
-float encOffset = 59.11f;  // re-zeroed 2026-12-06: true 0 read -6.1 deg with 65.21
+float encOffset = 62.89f;  // re-zeroed 2026-12-10 at the arm's lowest point: read 3.78 deg with 59.11
 int nbits = 16;
 // The loop reads the encoder every ~0.1 ms, so a real jump of several degrees
 // between reads is impossible: treat it as a bad read and hold the last value.
