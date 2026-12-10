@@ -3,7 +3,9 @@
 
 import argparse
 from pathlib import Path
+import signal
 import socket
+import sys
 
 from controller import Runtime
 
@@ -15,13 +17,22 @@ def main():
     parser.add_argument("--host", help="Web bind address (default: 0.0.0.0 with --mobile, otherwise 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--log-dir", type=Path, default=Path(__file__).parent / "telemetry_data")
+    parser.add_argument("--bridge", type=int, nargs="?", const=12000, metavar="PORT",
+                        help="Also be the BeagleBone EEG app's arm bridge on 127.0.0.1:PORT (default 12000), "
+                             "with an Intent to move button (fake EEG intent)")
     args = parser.parse_args()
     if args.host and not (args.mobile or args.headless):
         parser.error("--host requires --mobile or --headless")
     runtime = Runtime(args.log_dir)
-    server = None
+    server = bridge = None
+    # SIGTERM exits through the finally below, so the Nano is disconnected cleanly.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
         mobile_url = None
+        if args.bridge:
+            from brain_bridge import start_server
+            bridge = start_server(runtime, args.bridge)
+            print(f"Arm bridge for the BeagleBone on 127.0.0.1:{args.bridge}", flush=True)
         if args.mobile or args.headless:
             from server import MobileServer
             host = args.host or ("0.0.0.0" if args.mobile else "127.0.0.1")
@@ -46,7 +57,7 @@ def main():
             import tkinter as tk
             from desktop import Desktop
             root = tk.Tk()
-            app = Desktop(root, runtime, mobile_url)
+            app = Desktop(root, runtime, mobile_url, intent_button=bool(args.bridge))
 
             def close():
                 app.closed = True
@@ -57,9 +68,10 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        if server:
-            server.shutdown()
-            server.server_close()
+        for s in (server, bridge):
+            if s:
+                s.shutdown()
+                s.server_close()
         runtime.close()
 
 

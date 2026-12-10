@@ -31,9 +31,11 @@ session from a phone app.
    │         65434 test commands, 65436/65437 CSV directory / file transfer
    ├─ ./main (C++, Brain-eNet_v4): reads EEG/EOG amplifier + IMU over SPI/I2C, filters,
    │     runs calibration collection (Training) or SVM prediction (Testing), and drives the arm
+   │     (Testing intent: SVM, or the arm app's "Intent to move" button while
+   │      INTENT_FROM_EEG = false in Testing_SVM.cpp — currently false, the EEG cap is unreliable)
    │     through Hardware_Interface::arm*() → TCP 127.0.0.1:12000
    └─ neuroexo-arm-bridge.service (user debian) → ~/neuroexo_arm/brain_bridge.py   [BLE central]
-         line protocol on 127.0.0.1:12000 (CONNECT / START / STOP / STATUS, see §4.3);
+         line protocol on 127.0.0.1:12000 (CONNECT / START / STOP / STATUS / INTENT, see §4.3);
          reuses the arm app's Controller (safety checks, home-before-calibrate, CSV logs)
    │
    │  BLE GATT, binary frames (service 180C: command 2A56 write-with-response, telemetry 2A57 notify)
@@ -67,7 +69,7 @@ Return path: Teensy telemetry frame → (I2C read by Nano) → BLE notify 2A57 �
 2. `START_IMP` / `STOP_IMP` → stdin `2` / `3`: impedance check; values stream back through :65432.
 3. `START_SEQUENCE` → stdin `4`: ./main runs Calibration_Collection (Procedure=Training) or
    Testing_SVM (Procedure=Testing). Per trial: home/fixate → the arm moves to the start position
-   (`armMoveTo`) → on the MOVE cue (Training) or predicted intent (Testing) it starts the patient's
+   (`armMoveTo`) → on the MOVE cue (Training) or intent (Testing: SVM, or the fake-intent button) it starts the patient's
    trial (`armTrial(mode, level, target)`) → polls `armStatus()` until the trial ends and forwards
    `effort` to the phone.
 4. `EMERGENCY_STOP`, `END_STAGE`, `ARM_STOP`, `ARM_HOME`, `CLEAR_FAULT`, `ARM_CHECK`, `DEBUG_ARM`,
@@ -94,7 +96,8 @@ they are git-ignored here. Our changes to the EEG app live in the tracked fork `
 | `NeuroExoFirmware/platformio.ini` | Envs: `teensy41`, `nano33ble`, `*_latency`, `nano33ble_rx_only` | laptop |
 | `NeuroExoFirmware/tools/arm_app/` | Python arm controller: desktop Tk UI, phone web UI over Wi-Fi, simulator, CSV trial logs. `controller.py` (state, gating, recording), `devices.py` (Bleak BLE + `SimulatedDevice`, `NEUROEXO_BT_ADAPTER`), `protocol.py` (Python frame codec), `server.py` + `web/` (mobile UI), `scene.py`/`web/arm_model.json` (3D arm) | laptop / BBB |
 | `tools/arm_app/brain_bridge.py` | TCP line bridge for the EEG app (deployed to BBB `~/neuroexo_arm`) | BBB (or laptop) |
-| `tools/arm_app/phone_sim.py` | Laptop stand-in for the phone app over BLE to `beagleboneBLE` | laptop |
+| `tools/arm_app/phone_sim.py` | Laptop stand-in for the phone app over BLE to `beagleboneBLE` (`--web`: browser mimic of the phone app) | laptop |
+| `tools/arm_app/demo_laptop.sh` | Laptop demo: browser app on the built-in radio, `arm_app.py --bridge` (Nano link + Intent button) on the TP-Link dongle, SSH tunnel so the BBB uses it | laptop |
 | `tools/arm_app/tests/` | `python -m unittest discover -s tests` (no hardware) | laptop |
 | `tools/visualizer/` | Live matplotlib plot of Teensy USB `JOINT,` lines + trial CSV logger | laptop |
 | `tools/latency_test/` | End-to-end BLE/I2C latency measurement (docs: `docs/tools/LATENCY_TEST.md`, results: `docs/tests/latency/`) | laptop + BBB |
@@ -161,7 +164,11 @@ CONNECT [sim|AA:BB:…]            -> OK | ERR <reason>
 START <mode> <setting> <target>  -> OK | ERR <reason>
 STOP                             -> OK | ERR <reason>
 STATUS -> OK <angle> <active> <calibrated> <fault> <fresh> <busy> <cal_top> <effort> <result> <message>
+INTENT -> OK 1 | OK 0   (fake EEG intent: "Intent to move" pressed since the last INTENT; reading clears it)
 ```
+`INTENT` is only `OK 1` when `arm_app.py --bridge` is the bridge (its button sets it); the BBB's own
+bridge always answers `OK 0`. Testing_SVM asks it every trial-loop tick in Imagine while
+`INTENT_FROM_EEG` is false; set it true and rebuild once the EEG cap is reliable.
 Defined in `brain_bridge.py`; consumed by `Hardware_Interface::armRequest/armStatus` on the BBB.
 
 ### 4.4 Teensy USB serial

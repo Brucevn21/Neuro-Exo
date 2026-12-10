@@ -30,6 +30,25 @@ class BridgeTests(unittest.TestCase):
             finally:
                 runtime.close()
 
+    def test_intent_is_read_once_over_tcp(self):
+        import socket
+        from brain_bridge import start_server
+        with tempfile.TemporaryDirectory() as logs:
+            runtime = Runtime(logs)
+            server = start_server(runtime, 0)
+            try:
+                with socket.create_connection(server.server_address, timeout=5) as sock:
+                    replies = sock.makefile()
+                    ask = lambda: (sock.sendall(b"INTENT\n"), replies.readline().strip())[1]
+                    self.assertEqual(ask(), "OK 0")
+                    runtime.intent.set()  # the arm app's button
+                    self.assertEqual(ask(), "OK 1")
+                    self.assertEqual(ask(), "OK 0")  # reading cleared it
+            finally:
+                server.shutdown()
+                server.server_close()
+                runtime.close()
+
 
 if __name__ == "__main__":
     unittest.main()

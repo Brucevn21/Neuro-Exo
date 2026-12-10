@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import shutil
+import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
@@ -11,7 +12,7 @@ BG, PANEL, TEXT, MUTED, TEAL = "#0b1523", "#112236", "#e3edf7", "#91a6bc", "#49c
 
 
 class Desktop:
-    def __init__(self, root, runtime, mobile_url=None):
+    def __init__(self, root, runtime, mobile_url=None, intent_button=False):
         self.root, self.runtime = root, runtime
         self.closed = False
         root.title("NeuroExo · Arm Control")
@@ -35,8 +36,12 @@ class Desktop:
 
         actionbar = ttk.Frame(root, padding=(22, 12))
         actionbar.pack(side="bottom", fill="x")
-        self.stop_button = ttk.Button(actionbar, text="■  STOP", style="Stop.TButton", command=lambda: runtime.submit("stop"))
+        self.stop_button = ttk.Button(actionbar, text="■  STOP", style="Stop.TButton", command=lambda: (runtime.intent.clear(), runtime.submit("stop")))
         self.stop_button.pack(side="right", padx=(15, 0))
+        self.intent_button = None
+        if intent_button:  # fake EEG intent for the BeagleBone's trial (see brain_bridge INTENT)
+            self.intent_button = ttk.Button(actionbar, style="Primary.TButton", command=runtime.intent.set)
+            self.intent_button.pack(side="right", padx=(15, 0))
         self.message = ttk.Label(actionbar, text="", wraplength=780)
         self.message.pack(side="left", fill="x", expand=True)
         viewport = ttk.Frame(root)
@@ -204,6 +209,11 @@ class Desktop:
             widget.configure(state="normal" if ready else "disabled")
         self.end_button.configure(state="normal" if state["connected"] and busy else "disabled")
         self.stop_button.configure(state="normal" if state["connected"] else "disabled")
+        if self.intent_button:
+            # The BeagleBone asks INTENT every trial-loop tick while it waits in Imagine.
+            listening = time.monotonic() - self.runtime.intent_asked < 2
+            self.intent_button.configure(text=("Intent sent · waiting for BeagleBone" if self.runtime.intent.is_set()
+                                               else "Intent to move" if listening else "Intent to move · no BeagleBone trial in Imagine"))
         self.cal_status.configure(text="Calibrated · range must cover trial" if state["calibrated"] else "Calibration required for Assistive / Resistive")
         for label, value in zip(self.metrics, (f"{state['angle']:.1f}°", f"{state['current_a']:.3f} A", f"{state['effort_nm']:.2f} N·m")):
             label.configure(text=value if state["fresh"] else "—")

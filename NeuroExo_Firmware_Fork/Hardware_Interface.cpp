@@ -866,6 +866,11 @@ ArmStatus Hardware_Interface::armStatus()
     return s;
 }
 
+bool Hardware_Interface::armIntent()
+{
+    return armRequest("INTENT") == "OK 1";
+}
+
 bool Hardware_Interface::armWaitIdle(int timeoutMs)
 {
     for (int waited = 0; waited < timeoutMs; waited += 100)

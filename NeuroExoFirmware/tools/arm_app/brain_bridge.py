@@ -7,6 +7,8 @@ so the EEG app never speaks BLE itself. One request line -> one reply line:
     START <mode> <setting> <target>   -> OK | ERR <reason>   mode: resistive assistive neutral calibrate demo home
                                          (START calibrate 1 0: patient moves to their max, then the sweep)
     STOP                              -> OK | ERR <reason>
+    INTENT                            -> OK 1 | OK 0   (1: the arm app's "Intent to move" was pressed
+                                         since the last INTENT; reading clears it. Fake EEG intent.)
     STATUS -> OK <angle> <active> <calibrated> <fault> <fresh> <busy> <cal_top> <effort> <result> <message>
 
 <active> etc. are 0/1; <busy> is 1 while a start/stop/home-then-calibrate is still pending.
@@ -23,6 +25,8 @@ from pathlib import Path
 import signal
 import socketserver
 import sys
+import threading
+import time
 
 from controller import Runtime
 from protocol import Status
@@ -41,6 +45,11 @@ def handle(runtime, line):
     if not words:
         return "ERR empty request"
     verb = words[0].upper()
+    if verb == "INTENT":
+        runtime.intent_asked = time.monotonic()
+        pressed = runtime.intent.is_set()
+        runtime.intent.clear()
+        return "OK %d" % pressed
     if verb == "STATUS":
         s, busy, result = asyncio.run_coroutine_threadsafe(fresh_state(runtime.controller), runtime.loop).result(timeout=2)
         flags = (s["active"], s["calibrated"], s["status"] & Status.SAFETY_FAULT, s["fresh"], busy)
@@ -64,15 +73,8 @@ def handle(runtime, line):
     return "OK" if result["ok"] else "ERR " + " ".join(result["error"].split())
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--port", type=int, default=12000)
-    parser.add_argument("--logs", default=str(Path(__file__).resolve().parent / "telemetry_data"))
-    args = parser.parse_args()
-    runtime = Runtime(args.logs)
-    # systemd/pkill stop: exit through the finally below so the Nano is disconnected. A killed
-    # process leaves BlueZ holding the link and the Nano stops advertising until it is cleared.
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+def start_server(runtime, port):
+    """Serve the line protocol on 127.0.0.1:port in a background thread; returns the server."""
 
     class Handler(socketserver.StreamRequestHandler):
         def handle(self):
@@ -93,12 +95,28 @@ def main():
     # The phone server keeps its socket open; a non-daemon handler thread would block exit forever.
     socketserver.ThreadingTCPServer.daemon_threads = True
     # Localhost only: anything that can reach this port can move the arm.
-    with socketserver.ThreadingTCPServer(("127.0.0.1", args.port), Handler) as server:
-        print("Arm bridge on 127.0.0.1:%d, trial logs in %s" % (args.port, args.logs), flush=True)
-        try:
-            server.serve_forever()
-        finally:
-            runtime.close()
+    server = socketserver.ThreadingTCPServer(("127.0.0.1", port), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--port", type=int, default=12000)
+    parser.add_argument("--logs", default=str(Path(__file__).resolve().parent / "telemetry_data"))
+    args = parser.parse_args()
+    runtime = Runtime(args.logs)
+    # systemd/pkill stop: exit through the finally below so the Nano is disconnected. A killed
+    # process leaves BlueZ holding the link and the Nano stops advertising until it is cleared.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    server = start_server(runtime, args.port)
+    print("Arm bridge on 127.0.0.1:%d, trial logs in %s" % (args.port, args.logs), flush=True)
+    try:
+        threading.Event().wait()
+    finally:
+        server.shutdown()
+        server.server_close()
+        runtime.close()
 
 
 if __name__ == "__main__":

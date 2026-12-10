@@ -101,6 +101,7 @@ public:
     std::string armRequest(const std::string &line);
     bool armCommand(const std::string &line);
     ArmStatus armStatus();
+    bool armIntent(); // the arm app's "Intent to move" button was pressed (reading clears it)
     bool armWaitIdle(int timeoutMs);
     bool armStart(const std::string &mode, int setting, double targetDeg);
     bool armMoveTo(double targetDeg);

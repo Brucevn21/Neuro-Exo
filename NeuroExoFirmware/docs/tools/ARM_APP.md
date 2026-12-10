@@ -182,6 +182,12 @@ The same controller is reused outside the desktop app:
   systemd service `neuroexo-arm-bridge`. Copy all four files again after changing any of them.
   It can also run on the laptop with the port tunnelled to the BeagleBone
   (`ssh -R 127.0.0.1:12000:127.0.0.1:12000 debian@192.168.7.2`).
+- **`arm_app.py --bridge [PORT]`**: the arm app plays the bridge itself (same protocol, default
+  port 12000) and adds an **Intent to move** button: the fake EEG intent for a Testing session.
+  The BeagleBone asks `INTENT` each trial-loop tick while `INTENT_FROM_EEG` is `false` in
+  `Testing_SVM.cpp`; a press counts once (reading clears it), STOP clears a pending press, and the button reads
+  "no BeagleBone trial in Imagine" when the board hasn't asked for 2 s (a press only counts in a
+  Testing session started from the phone / browser app). `demo_laptop.sh` runs it this way.
 - **`phone_sim.py`**: a laptop stand-in for the phone app. It connects over BLE to the
   BeagleBone (`beagleboneBLE`), sends the app's exact command strings (`SEND_SETTINGS:…`,
   `START_IMP`, `START_SEQUENCE`, `EMERGENCY_STOP`, …) and prints the BeagleBone's `key=value`

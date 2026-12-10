@@ -365,6 +365,8 @@ class Runtime:
         self.loop = asyncio.new_event_loop()
         self.lock = threading.Lock()
         self.cached = self.controller.snapshot()
+        self.intent_asked = 0.0  # time.monotonic() of the BeagleBone's last INTENT request
+        self.intent = threading.Event()  # "Intent to move" pressed; the EEG app reads (and clears) it via the bridge
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 

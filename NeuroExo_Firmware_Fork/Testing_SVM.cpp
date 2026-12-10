@@ -12,6 +12,10 @@
 #include <regex>
 #include <vector>
 #include <algorithm> // for std::remove
+
+// Where a trial's "intent to move" comes from. false: the arm app's "Intent to move" button (fake
+// intent, while the EEG cap is unreliable). true: the EEG classifier (predictOnWindow).
+const bool INTENT_FROM_EEG = false;
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -905,6 +909,9 @@ void Testing::protocolTesting()
         bool endInnerLoop = false;
         int innerIteration = 0;
         bool armTrialTried = false, armTrialStarted = false, armTrialDone = false;
+        bool fakeIntent = false;
+        if (!INTENT_FROM_EEG)
+            hI.armIntent(); // drop a press left over from the previous trial
         double congratsCheck;
 
         // GET TIME AT START OF TRIAL
@@ -940,7 +947,10 @@ void Testing::protocolTesting()
             }
             else
             {
-                bool temp = (!gV.MOVEMENT_PREDICTED) || opt1;
+                // A press during fixate stays queued in the bridge and counts once imagine starts.
+                fakeIntent = fakeIntent || (!INTENT_FROM_EEG && hI.armIntent());
+                bool predicted = INTENT_FROM_EEG ? gV.MOVEMENT_PREDICTED : fakeIntent;
+                bool temp = (!predicted) || opt1;
                 gV.THERAPY_STAGE = temp ? "imagine" : "move";
                 flag1 = !temp;
                 gV.MOVE = flag1;
