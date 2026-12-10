@@ -822,11 +822,7 @@ void Testing::protocolTesting()
         // Determine if changes to targetArray must be made
         switch (Task)
         {
-        case 0:
-            for (int i = 0; i < targetArray.size(); i++)
-            {
-                targetArray[i] /= 100;
-            }
+        case 0: // tracking targets are already fractions (computeTargetsArray); dividing here every trial shrank them to ~0
             break;
         case 1: // keep as normal
             break;
@@ -908,6 +904,7 @@ void Testing::protocolTesting()
         // armMultiplier
         bool endInnerLoop = false;
         int innerIteration = 0;
+        bool armTrialTried = false, armTrialStarted = false, armTrialDone = false;
         double congratsCheck;
 
         // GET TIME AT START OF TRIAL
@@ -968,43 +965,7 @@ void Testing::protocolTesting()
                     {
                         if (temp2_16t == innerSavedInt)
                         {
-                            // SubVI_Set_37_arm
-                            // cout << "[TESTING SVM] Running set 37 arm" << endl;
-                            do
-                            {
-                                string msgToSend = "3\t0.500000\t\n";
-                                hI.sendWithTimeout(hI.sock, msgToSend, 5000); // only timeout this send  (method in Hardware_Interface)
-
-                                std::string response;
-                                if (hI.recvImmediate(hI.sock, response, 5000, 1000)) // method in Hardware_Interface
-                                {
-                                    // cout << "First receive from protocol successful\n";
-                                }
-                                else
-                                {
-                                    cerr << "No data received or error occurred\n";
-                                }
-
-                                string msgToSendtwo = "7\t0.500000\t\n";
-                                hI.sendWithTimeout(hI.sock, msgToSendtwo, 5000); // only timeout this send (method in Hardware_Interface)
-
-                                string responseTwo;
-                                if (hI.recvImmediate(hI.sock, responseTwo, 5000, 1000)) // method in Hardware_Interface
-                                {
-                                    // cout << "Second receive from protocol successful\n";
-                                }
-                                else
-                                {
-                                    cerr << "No data received or error occurred\n";
-                                }
-
-                                // check first two characters only
-                                if (responseTwo.size() >= 2 && responseTwo.substr(0, 2) == "34")
-                                {
-                                    break; // exit loop
-                                }
-
-                            } while (true);
+                            // The old robot switched to measure mode here; the NeuroExo arm needs no mode switch.
                         }
                         // Do this regardless of true/false
                         out1 = innerSavedInt + 1;
@@ -1031,7 +992,7 @@ void Testing::protocolTesting()
             }
             // Second set of checks (currentlevel, maxPosXOut, innerSavedDoub, mainLoopSavedVal, ATAN LIMIT, maxPosXElmnt1, calcExpVal, out1, temp2_16t, freeMode, flag1, max pos, tcp, arm multiplier)
             double outputValue;
-            bool outputFlag2;
+            bool outputFlag2 = false;
             double pi = 3.1415926535897932;
             if (flag1)
             {
@@ -1093,7 +1054,7 @@ void Testing::protocolTesting()
             {
                 std::cerr << "stoi FAILED. Value of TRIALS_PER_BLOCK was: " << gV.TRIALS_PER_BLOCK << endl;
             }
-            if (checkflag2 || checkflag1 || checkMainItrn || outputFlag2)
+            if (checkflag2 || checkflag1 || checkMainItrn || (armTrialStarted ? armTrialDone : outputFlag2))
             {
                 usleep(40 * 1000); // 40 ms
                 gV.END_OF_TRIAL = true;
@@ -1102,38 +1063,20 @@ void Testing::protocolTesting()
                 //  break;
             }
 
-            // Perform TCP Write and TCP Read
-            string response;
-            for (int i = 0; i < loopIterations; i++)
+            // NeuroExo arm: robot-driven move to home while fixating; the patient's trial starts when movement is predicted.
+            if (innerIteration == 0)
+                hI.armMoveTo(maxPosXOut);
+            if (flag1 && !armTrialTried)
             {
-                ostringstream msg;
-                msg << out2 << "\t" << outputDVal3 << "\t\n";
-                string msgToSend = msg.str();
-                hI.sendWithTimeout(hI.sock, msgToSend, 5000);      // method in Hardware_Interface
-                if (hI.recvImmediate(hI.sock, response, 5000, 50)) // method in Hardware_Interface
-                {
-                    // cout << "Sent -> For loop in Protocol Testing\n";
-                }
-                else
-                {
-                    cerr << "No data received or error occured -> Protocol Testing\n";
-                }
+                armTrialTried = true;
+                armTrialStarted = hI.armTrial(gV.MODE, gV.LEVEL, maxPosXElmnt1);
             }
-
-            // Perform string operations on response
-            response.erase(std::remove(response.begin(), response.end(), '\r'), response.end());
-            response.erase(std::remove(response.begin(), response.end(), '\n'), response.end());
-
-            // Replace ".." with "."
-            size_t pos = 0;
-            while ((pos = response.find("..", pos)) != std::string::npos)
-            {
-                response.replace(pos, 2, ".");
-                pos += 1;
-            }
-
-            // Extract third value
-            std::string thirdValue = hI.extractThirdToken(response); // method in Hardware_Interface
+            ArmStatus arm_st = hI.armStatus();
+            if (armTrialStarted && arm_st.ok && !arm_st.active && !arm_st.busy)
+                armTrialDone = true;
+            if (armTrialStarted && arm_st.ok && arm_st.active)
+                sendUpdateToPython("effort", to_string(arm_st.effort));
+            std::string thirdValue = to_string(arm_st.ok ? arm_st.angle : mainLoopSavedVal);
 
             // Calculate global position value
             double tempCalc = (stod(thirdValue) / maxPos) * 100;
@@ -1151,6 +1094,7 @@ void Testing::protocolTesting()
             mainLoopSavedVal = stod(thirdValue);
             innerIteration++;
         } // end of inner while loop
+        std::string armResult = hI.armTrialEnded(armTrialStarted); // stops a still-running arm trial
         // GET TIME AT END OF TRIAL
         auto endTrial = chrono::system_clock::now();
         time_t t2 = chrono::system_clock::to_time_t(endTrial);
@@ -1186,6 +1130,8 @@ void Testing::protocolTesting()
         {
             gV.CONGRATS_LEVEL = "4";
         }
+        if (armResult == "target_reached")
+            gV.CONGRATS_LEVEL = "4"; // the arm confirmed the target
         // Set global values
         gV.THERAPY_STAGE = "next";
         gV.END_OF_TRIAL = false;
@@ -1213,82 +1159,9 @@ void Testing::protocolTesting()
         for (int i = 0; i < static_cast<int>(restDivWait); i++)
         {
             usleep(milliToWait * 1000);
-            if ((i == 0) && freeMode)
-            {
-                // SubVI_Set_47_arm
-                // cout << "[TESTING SVM] Running arm set 47" << endl;
-                do
-                {
-                    string msgToSend = "4\t0.500000\t\n";
-                    hI.sendWithTimeout(hI.sock, msgToSend, 5000); // only timeout this send (method in Hardware_Interface)
-
-                    std::string response;
-                    if (hI.recvImmediate(hI.sock, response, 5000, 1000)) // method in Hardware_Interface
-                    {
-                        // cout << "First receive from protocol successful -> set 47\n";
-                    }
-                    else
-                    {
-                        cerr << "No data received or error occurred\n";
-                    }
-
-                    string msgToSendtwo = "7\t0.500000\t\n";
-                    hI.sendWithTimeout(hI.sock, msgToSendtwo, 5000); // only timeout this send (method in Hardware_Interface)
-
-                    string responseTwo;
-                    if (hI.recvImmediate(hI.sock, responseTwo, 5000, 1000)) // method in Hardware_Interface
-                    {
-                        // cout << "Second receive from protocol successful -> set 47\n";
-                    }
-                    else
-                    {
-                        cerr << "No data received or error occurred\n";
-                    }
-
-                    // check first character only
-                    if (responseTwo.size() >= 1 && responseTwo.substr(0, 1) == "0")
-                    {
-                        break; // exit loop
-                    }
-
-                } while (true);
-            } // end if
-            // TCP Writes and Reads
-            double pi = 3.1415926535897932;
-            double degreesVal = (initialSavedMainVal - mainLoopSavedVal) * (ATAN_Limit);
-            double radiansVal = (degreesVal / 180.0) * pi;
-            double atanVal = atan(radiansVal);
-            double doubleComp = (atanVal * 1.5) * armMultiplier;
-
-            ostringstream msg;
-            int intComp = 1;
-            msg << intComp << "\t" << doubleComp << "\n";
-            string msgToSend = msg.str();
-            hI.sendWithTimeout(hI.sock, msgToSend, 5000); // method in Hardware_Interface
-            string response;
-            if (hI.recvImmediate(hI.sock, response, 5000, 50)) // method in Hardware_Interface
-            {
-                // cout << "Sent\n";
-            }
-            else
-            {
-                cerr << "No data received or error occured -> Protocol Testing\n";
-            }
-
-            // Perform string operations on response
-            response.erase(std::remove(response.begin(), response.end(), '\r'), response.end());
-            response.erase(std::remove(response.begin(), response.end(), '\n'), response.end());
-
-            // Replace ".." with "."
-            size_t pos = 0;
-            while ((pos = response.find("..", pos)) != std::string::npos)
-            {
-                response.replace(pos, 2, ".");
-                pos += 1;
-            }
-
-            // Extract third value
-            std::string thirdValue = hI.extractThirdToken(response); // method in Hardware_Interface
+            // NeuroExo arm holds still at rest (the joint isn't back-drivable); just track the angle.
+            ArmStatus arm_rest = hI.armStatus();
+            std::string thirdValue = to_string(arm_rest.ok ? arm_rest.angle : mainLoopSavedVal);
             // Update saved value 3
             mainLoopSavedVal = stod(thirdValue);
             if (gV.END_STAGE || gV.EMERGENCY_STOP || checkMainItrn) // condition to end for loop
@@ -1641,6 +1514,7 @@ vector<double> Testing::computeTargetsArray()
     {
         std::cerr << "stoi FAILED. Value of TRIALS_PER_BLOCK was: " << gV.TRIALS_PER_BLOCK << endl;
     }
+    number_of_trials += 1; // trial i reads targets[i + 1], so the last trial needs one more
 
     // double targets_array[number_of_trials];
     vector<double> targets_array(number_of_trials);
@@ -1658,7 +1532,7 @@ vector<double> Testing::computeTargetsArray()
             {
                 d = getRandomNum(100);
             }
-            targets_array[i] = d;
+            targets_array[i] = d / 100; // percent -> fraction of the range, once
         }
     }
     else if (gV.TASK == "centerout")

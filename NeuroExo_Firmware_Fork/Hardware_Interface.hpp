@@ -24,6 +24,17 @@
 using namespace std;
 using namespace Eigen;
 
+// Latest NeuroExo arm state, from brain_bridge.py's STATUS reply.
+struct ArmStatus
+{
+    bool ok = false; // false: bridge not running or no reply
+    double angle = 0;
+    bool active = false, calibrated = false, fault = false, fresh = false, busy = false;
+    double calTop = 0, effort = 0; // calibrated top angle (0 = none), patient effort N*m
+    std::string result;            // how the last arm trial ended, "-" if none
+    std::string message;
+};
+
 class Hardware_Interface
 {
 public:
@@ -84,6 +95,20 @@ public:
     void debugArm();
     // Close connection
     void closeTCPConnection();
+
+    // NeuroExo arm, through brain_bridge.py on 127.0.0.1 (see Hardware_Interface.cpp)
+    int armSock = -1;
+    std::string armRequest(const std::string &line);
+    bool armCommand(const std::string &line);
+    ArmStatus armStatus();
+    bool armWaitIdle(int timeoutMs);
+    bool armStart(const std::string &mode, int setting, double targetDeg);
+    bool armMoveTo(double targetDeg);
+    bool armTrial(const std::string &mode, const std::string &level, double targetDeg);
+    ArmStatus armConnect();
+    std::string armTrialEnded(bool started);
+    double armRangeDeg = 80; // calibrated top: 100 % position (joint limit until calibrated)
+    void armStop();
 
     Eigen::MatrixXd FilterVoltage(const Eigen::MatrixXd &voltageMatrix, double HighBound);
     Eigen::MatrixXd HInfFilter(const Eigen::MatrixXd &voltageMatrix);

@@ -1,0 +1,19 @@
+[Unit]
+Description=Neuroexo Startup Server
+After=bluetooth.service dbus.service network-online.target
+Requires=bluetooth.service dbus.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/home/debian/Brain-eNet_v4
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStartPre=/bin/sh -c 'until busctl tree org.bluez | grep -q hci0; do sleep 1; done'
+ExecStart=/home/debian/Brain-eNet_v4/startMain.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

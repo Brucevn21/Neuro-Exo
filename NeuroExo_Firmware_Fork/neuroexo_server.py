@@ -65,6 +65,120 @@ startSending = False
 # Global references
 file_sender = None
 update_server = None
+
+
+# ── NeuroExo arm (brain_bridge.py, service neuroexo-arm-bridge, 127.0.0.1:12000) ──────────
+def phone_update(key, value):
+    """Notify the phone as key=value; the app splits on spaces, so spaces become '_'."""
+    if update_server:
+        text = "".join(c for c in str(value).replace(" ", "_") if 32 < ord(c) < 127)
+        update_server._forward_update("UPDATE:%s=%s" % (key, text))
+
+
+class ArmBridge:
+    """One persistent bridge connection for Arm Check. The bridge stops the arm when the client
+    that started a motion disconnects, so this connection stays open for the server's lifetime."""
+
+    def __init__(self, port=12000):
+        self.port = port
+        self.sock = None
+        self.file = None
+        self.lock = threading.Lock()
+
+    def request(self, line, timeout=35):
+        with self.lock:
+            try:
+                if self.sock is None:
+                    self.sock = socket.create_connection(("127.0.0.1", self.port), timeout=3)
+                    self.file = self.sock.makefile("rw")
+                self.sock.settimeout(timeout)  # CONNECT can take up to 30 s
+                self.file.write(line + "\n")
+                self.file.flush()
+                reply = self.file.readline().strip()
+                if reply:
+                    return reply
+            except OSError:
+                pass
+            if self.sock:
+                self.sock.close()
+            self.sock = self.file = None
+            return "ERR Arm service (brain_bridge.py) is not running"
+
+    def status(self):
+        """dict from STATUS, or None if the bridge is unreachable."""
+        w = self.request("STATUS", timeout=3).split(" ", 10)
+        if len(w) < 11 or w[0] != "OK":
+            return None
+        return {"angle": float(w[1]), "active": w[2] == "1", "calibrated": w[3] == "1",
+                "fault": w[4] == "1", "fresh": w[5] == "1", "busy": w[6] == "1",
+                "cal_top": float(w[7]), "effort": float(w[8]), "result": w[9], "message": w[10]}
+
+    def ensure_connected(self):
+        s = self.status()
+        for _ in range(3):  # a BLE connect to the Nano sometimes times out once
+            if s is None or s["fresh"]:
+                return s
+            self.request("CONNECT")
+            time.sleep(1.5)
+            s = self.status()
+        return s
+
+
+arm_bridge = ArmBridge()
+arm_check_running = threading.Event()
+
+
+def arm_check_loop():
+    """While Arm Check is open: arm state, position % and the bridge's message, ~10 Hz."""
+    s = arm_bridge.ensure_connected()
+    last_message = None
+    while arm_check_running.is_set():
+        s = arm_bridge.status()
+        if s is None:
+            phone_update("arm_state", "0,0,0,0")
+            phone_update("arm_error", "Arm service (brain_bridge.py) is not running")
+            time.sleep(1)
+            continue
+        top = s["cal_top"] if s["cal_top"] > 0 else 80.0
+        phone_update("position", "%.1f" % min(max(s["angle"] / top * 100, 0), 100))
+        phone_update("arm_state", "%d,%d,%d,%d" % (s["fresh"], s["calibrated"], s["fault"], s["active"] or s["busy"]))
+        if s["message"] != last_message:
+            phone_update("arm_msg", s["message"])
+            last_message = s["message"]
+        time.sleep(0.1)
+
+
+ARM_CHECK_COMMANDS = {"ARM_HOME": "START home 1 0", "ARM_DEMO": "START demo 1 0",
+                      "ARM_CALIBRATE": "START calibrate 1 0"}
+
+
+def handle_arm_command(data):
+    """Arm Check buttons. ARM_STOP stops the arm; ARM_CHECK_END also ends the status updates;
+    CLEAR_FAULT is a stop that also clears a latched safety fault. True if data was an arm command."""
+    global cpp_proc
+    if data in ARM_CHECK_COMMANDS:
+        if cpp_proc is not None and cpp_proc.poll() is None:
+            phone_update("arm_error", "Finish or stop the therapy session before using Arm Check")
+            return True
+        s = arm_bridge.ensure_connected()
+        if s is None or not s["fresh"]:
+            phone_update("arm_error", "Arm not connected: " + (s["message"] if s else "arm service not running"))
+            return True
+        reply = arm_bridge.request(ARM_CHECK_COMMANDS[data])
+        if reply != "OK":
+            phone_update("arm_error", reply[4:] if reply.startswith("ERR ") else reply)
+        return True
+    if data in ("ARM_STOP", "CLEAR_FAULT", "ARM_CHECK_END"):
+        # Stop ends any arm motion and clears a latched safety fault (a clinician pressed it).
+        reply = arm_bridge.request("STOP", timeout=5)
+        if reply != "OK":
+            phone_update("arm_error", reply[4:] if reply.startswith("ERR ") else reply)
+        elif data == "CLEAR_FAULT":
+            phone_update("arm_fault", "0")
+        if data == "ARM_CHECK_END":  # left the Arm Check screen
+            arm_check_running.clear()
+        return True
+    return False
 position_server = None
 
 # Helper function to print C++ output
@@ -333,6 +447,9 @@ class Characteristic(dbus.service.Object):
         # EMERGENCY_STOP -> send case 6 to test_i 
         if data == "EMERGENCY_STOP":
             print("🔥 EMERGENCY_STOP RECEIVED")
+            arm_check_running.clear()
+            # Stop the arm directly too; the C++ process may be busy or not running.
+            threading.Thread(target=arm_bridge.request, args=("STOP", 5), daemon=True).start()
             if cpp_proc and cpp_proc.poll() is None:
                 try:
                     cpp_proc.stdin.write("6\n")
@@ -424,26 +541,16 @@ class Characteristic(dbus.service.Object):
 
         # DEBUG_ARM -> send case 0 to test_i 
         if data == "DEBUG_ARM":
-            print("🔥 DEBUG_ARM RECEIVED")
-            if cpp_proc is None or cpp_proc.poll() is not None:
-                cpp_proc = subprocess.Popen([CPP_PATH] + CPP_ARGS,
-                                            stdin=subprocess.PIPE,
-                                            stdout=subprocess.PIPE,
-                                            stderr=subprocess.PIPE,
-                                            text=True,
-                                            bufsize=1,
-                                            **_cpp_popen_kwargs())
-                print(f"✅ Started test_i process, PID: {cpp_proc.pid}")
-                threading.Thread(target=print_cpp_output, args=(cpp_proc,), daemon=True).start()
-                threading.Thread(target=print_cpp_errors, args=(cpp_proc,), daemon=True).start()
-                time.sleep(1)
+            print("🔥 DEBUG_ARM RECEIVED (Arm Check)")
+            if not arm_check_running.is_set():
+                arm_check_running.set()
+                threading.Thread(target=arm_check_loop, daemon=True).start()
+            return
 
-            try:
-                cpp_proc.stdin.write("0\n")
-                cpp_proc.stdin.flush()
-                print("✅ Sent '0' to test_i")
-            except Exception as e:
-                print(f"❌ Error: {e}")
+        if data.startswith("ARM_") or data == "CLEAR_FAULT":
+            print(f"🦾 Arm command: {data}")
+            # Off the BLE/D-Bus thread: bridge requests can take seconds.
+            threading.Thread(target=handle_arm_command, args=(data,), daemon=True).start()
             return
 
     @dbus.service.method(GATT_CHRC_IFACE)
@@ -1090,11 +1197,12 @@ def main():
 
     om = dbus.Interface(bus.get_object(BLUEZ_SERVICE_NAME, "/"), DBUS_OM_IFACE)
     objects = om.GetManagedObjects()
-    adapter_path = None
-    for path, ifaces in objects.items():
-        if GATT_MANAGER_IFACE in ifaces:
-            adapter_path = path
-            break
+    # Phone link on the built-in radio; a USB dongle belongs to the arm bridge (one radio here
+    # can't be connected to the phone and the Nano at once). Indexes (hci0/hci1) swap between boots.
+    adapters = [p for p, ifaces in objects.items() if GATT_MANAGER_IFACE in ifaces]
+    adapters.sort(key=lambda p: "/usb" in os.path.realpath("/sys/class/bluetooth/%s/device" % p.split("/")[-1]))
+    adapter_path = adapters[0] if adapters else None
+    print("📶 Phone BLE on", adapter_path)
 
     if not adapter_path:
         print("❌ GATT Manager not found – run bluetoothd with -E flag")
@@ -1132,6 +1240,22 @@ def main():
     ad_manager.RegisterAdvertisement(advertisement.get_path(), {},
                                      reply_handler=on_register_ad_success,
                                      error_handler=on_register_ad_error)
+
+    def readvertise(interface, changed, invalidated, path=""):
+        # BlueZ 5.50 on this radio doesn't resume advertising after the phone disconnects, so the
+        # app's reconnect would never find the board: register the advertisement again.
+        if interface != "org.bluez.Device1" or changed.get("Connected", True) or not path.startswith(adapter_path + "/"):
+            return
+        print("📡 Phone disconnected - advertising again")
+
+        def register(*_):
+            ad_manager.RegisterAdvertisement(advertisement.get_path(), {},
+                                             reply_handler=on_register_ad_success,
+                                             error_handler=on_register_ad_error)
+        ad_manager.UnregisterAdvertisement(advertisement.get_path(), reply_handler=register, error_handler=register)
+
+    bus.add_signal_receiver(readvertise, dbus_interface="org.freedesktop.DBus.Properties",
+                            signal_name="PropertiesChanged", path_keyword="path")
 
     position_server = PositionServer(port=65432)
     position_thread = threading.Thread(target=position_server.start_server, daemon=True)

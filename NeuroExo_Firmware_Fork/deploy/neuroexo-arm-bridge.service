@@ -1,0 +1,17 @@
+[Unit]
+Description=NeuroExo arm bridge (Bluetooth to the Nano for the EEG app, localhost:12000)
+After=bluetooth.service
+Requires=bluetooth.service
+Before=neuroexoserver.service
+
+[Service]
+Type=simple
+User=debian
+WorkingDirectory=/home/debian/neuroexo_arm
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/usr/bin/python3 /home/debian/neuroexo_arm/brain_bridge.py --logs /home/debian/neuroexo_arm/telemetry_data
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

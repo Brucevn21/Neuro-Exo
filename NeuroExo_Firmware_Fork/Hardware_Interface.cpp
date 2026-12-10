@@ -23,6 +23,7 @@
 #include <filesystem>
 #include <fstream>
 #include <chrono>
+#include <poll.h>
 /// Libraries from libsoc that is for gpio management because of the interrupt.
 // #include <libsoc_gpio.h>
 // #include <libsoc_debug.h>
@@ -779,293 +780,321 @@ void Hardware_Interface::changeBuff(unsigned char *hex, int fd, spi_ioc_transfer
     }
     ioctl(fd, SPI_IOC_MESSAGE(1), transfer);
 }
+// ---- NeuroExo arm ----------------------------------------------------------------------------
+// The arm app's brain_bridge.py owns the BLE link to the Nano and the safety checks; this class
+// sends it one-line requests on localhost. Start the bridge before ./main (startMain.sh does).
+const int ARM_BRIDGE_PORT = 12000;
+const std::string ARM_NANO_ADDRESS = ""; // "" = find the Nano by its name, Nano33BLE_Master
+
+std::string Hardware_Interface::armRequest(const std::string &line)
+{
+    if (armSock < 0)
+    {
+        armSock = socket(AF_INET, SOCK_STREAM, 0);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_port = htons(ARM_BRIDGE_PORT);
+        inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+        if (armSock < 0 || connect(armSock, (sockaddr *)&addr, sizeof(addr)) < 0)
+        {
+            if (armSock >= 0)
+                close(armSock);
+            armSock = -1;
+            return "";
+        }
+    }
+    std::string reply;
+    if (sendWithTimeout(armSock, line + "\n", 2000))
+    {
+        char ch;
+        while (true)
+        {
+            pollfd p{armSock, POLLIN, 0};
+            if (poll(&p, 1, 35000) <= 0 || recv(armSock, &ch, 1, 0) != 1) // CONNECT can take up to 30 s
+                break;
+            if (ch == '\n')
+                return reply;
+            reply += ch;
+        }
+    }
+    close(armSock); // broken link: reconnect on the next request
+    armSock = -1;
+    return "";
+}
+
+// Phone text: the app splits notifications on spaces and decodes UTF-8, so send ASCII with '_' for ' '.
+static void sendArmText(const std::string &key, const std::string &text)
+{
+    std::string out;
+    for (unsigned char c : text)
+    {
+        if (c == ' ')
+            out += '_';
+        else if (c >= 0x21 && c < 0x7f)
+            out += (char)c;
+        else if (c == 0xb0) // the second byte of UTF-8 "°"
+            out += "_deg";
+    }
+    sendUpdateToPython(key, out);
+}
+
+bool Hardware_Interface::armCommand(const std::string &line)
+{
+    std::string reply = armRequest(line);
+    if (reply == "OK")
+        return true;
+    std::string why = reply.empty() ? "no reply; is brain_bridge.py running?" : reply.substr(reply.rfind("ERR ", 0) == 0 ? 4 : 0);
+    cerr << "[ARM] " << line << " -> " << why << endl;
+    sendArmText("arm_error", why);
+    return false;
+}
+
+ArmStatus Hardware_Interface::armStatus()
+{
+    // OK <angle> <active> <calibrated> <fault> <fresh> <busy> <cal_top> <effort> <result> <message>
+    ArmStatus s;
+    std::istringstream in(armRequest("STATUS"));
+    std::string word;
+    int active, calibrated, fault, fresh, busy;
+    if (in >> word >> s.angle >> active >> calibrated >> fault >> fresh >> busy >> s.calTop >> s.effort >> s.result &&
+        word == "OK")
+    {
+        s.ok = true;
+        s.active = active, s.calibrated = calibrated, s.fault = fault, s.fresh = fresh, s.busy = busy;
+        getline(in >> std::ws, s.message);
+    }
+    return s;
+}
+
+bool Hardware_Interface::armWaitIdle(int timeoutMs)
+{
+    for (int waited = 0; waited < timeoutMs; waited += 100)
+    {
+        ArmStatus s = armStatus();
+        if (!s.ok)
+            return false;
+        if (!s.active && !s.busy)
+            return true;
+        usleep(100 * 1000);
+    }
+    return false;
+}
+
+void Hardware_Interface::armStop()
+{
+    if (armCommand("STOP"))
+        armWaitIdle(3000);
+}
+
+// Starts a trial; ends a still-running one first (e.g. the move to home).
+bool Hardware_Interface::armStart(const std::string &mode, int setting, double targetDeg)
+{
+    ArmStatus s = armStatus();
+    if (!s.ok)
+    {
+        cerr << "[ARM] no reply; is brain_bridge.py running?" << endl;
+        return false;
+    }
+    if (s.fault)
+    {
+        // Latched by the firmware; a clinician clears it from Arm Check, never this code.
+        sendUpdateToPython("arm_fault", "1");
+        sendArmText("arm_error", "Safety fault latched. Clear it from Arm Check before the next trial.");
+        return false;
+    }
+    if (s.active || s.busy)
+        armStop();
+    int target = (int)lround(std::min(std::max(targetDeg, 0.0), armRangeDeg));
+    return armCommand("START " + mode + " " + to_string(setting) + " " + to_string(target));
+}
+
+// Robot-driven (Neutral, medium 7 deg/s) move, skipped when already within 2 deg.
+bool Hardware_Interface::armMoveTo(double targetDeg)
+{
+    ArmStatus s = armStatus();
+    if (s.ok && fabs(s.angle - targetDeg) < 2 && !s.active)
+        return true;
+    return armStart("neutral", 1, targetDeg);
+}
+
+// One patient trial in the app's mode and level. The phone app sends "Assistive", "Resistive",
+// "Position Follow", "free" and "Low"/"Medium"/"High". Returns false when no arm trial runs
+// ("free" or an error); callers then end the trial on position as before.
+bool Hardware_Interface::armTrial(const std::string &appMode, const std::string &appLevel, double targetDeg)
+{
+    std::string mode = appMode, level = appLevel;
+    std::transform(mode.begin(), mode.end(), mode.begin(), ::tolower);
+    std::transform(level.begin(), level.end(), level.begin(), ::tolower);
+    int setting = level == "high" ? 3 : level == "medium" ? 2 : 1;
+    if (mode == "assistive" || mode == "resistive")
+        return armStart(mode, setting, targetDeg);
+    if (mode == "free") // back-drivable: no motor, the patient moves the arm and we read the angle
+    {
+        armStop(); // ends the move to home if it is still running
+        return false;
+    }
+    return armStart("neutral", 1, targetDeg); // "Position Follow": the robot moves the arm
+}
+
+// After an EEG trial: stops an arm trial still running and tells the phone how it ended.
+std::string Hardware_Interface::armTrialEnded(bool started)
+{
+    if (!started)
+        return "";
+    armStop();
+    ArmStatus s = armStatus();
+    if (!s.ok)
+        return "";
+    sendUpdateToPython("trial_end", s.result);
+    if (s.fault)
+        sendUpdateToPython("arm_fault", "1");
+    return s.result;
+}
+
+// Connects the bridge to the Nano unless already connected. Up to 3 tries: a BLE connect
+// occasionally times out on the BeagleBone.
+ArmStatus Hardware_Interface::armConnect()
+{
+    ArmStatus s = armStatus();
+    for (int attempt = 0; attempt < 3 && s.ok && !s.fresh; attempt++)
+    {
+        cout << "[ARM] Connecting to the Nano..." << endl;
+        if (armCommand("CONNECT " + ARM_NANO_ADDRESS))
+            usleep(1500 * 1000); // first telemetry
+        s = armStatus();
+    }
+    return s;
+}
+
+static void sendArmPosition(double angle, double maxPosition)
+{
+    gV.POSITION = to_string(std::min(std::max(angle / maxPosition * 100, 0.0), 100.0));
+    sendUpdateToPython("position", gV.POSITION);
+}
+
+// Connects to the arm and calibrates it to this patient: the arm homes, the patient moves it as
+// far as they can for 10 s (motor off), and the Teensy sweeps 0 -> that max. maxPosition = the max.
 void Hardware_Interface::Arm_setup(double &maxPosition)
 {
     cout << "[RUNNING] Arm setup" << endl;
-
     int samplingRate = 50;
+    const int MAX_WINDOW_MS = 10000; // matches CAL_MAX_WINDOW_MS in the Teensy firmware
     gV.TARGET = "100";
     gV.HOME = "0";
-     string ipAddress = "192.168.0.120"; // Replace with your robot arm's IP -> USE THIS
-    //string ipAddress = "127.0.0.1"; // LOCALHOST IP ADDRESS -> USED FOR AT HOME TESTS ONLY
-    int port = 11999;               // Replace with your robot arm's port
-    maxPosition = 0.0;
-
-    // Send target to app
+    maxPosition = armRangeDeg;
     sendUpdateToPython("target", gV.TARGET);
-
     for (int i = 0; i < 5000 / samplingRate; i++)
     {
         if (gV.END_STAGE || gV.EMERGENCY_STOP)
-        {
-            // stop everyting
-            std::exit(0);
-        }
+            std::exit(0); // stop everything
         usleep(samplingRate * 1000);
     }
-
-    // RESET
     gV.REST = false;
     gV.MOVE = false;
     gV.IMAGINE_MOVEMENT = false;
     gV.FIXATE = false;
-    gV.POSITION = (0 > 100) ? "100" : "0";
+    sendArmPosition(0, maxPosition);
 
-    // Send position to app
-    sendUpdateToPython("position", gV.POSITION);
-
-    // Create socket
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0)
+    ArmStatus s = armConnect();
+    if (!s.ok || !s.fresh)
     {
-        perror("Can't create socket");
+        std::string why = s.ok ? s.message : "Arm service (brain_bridge.py) is not running";
+        cerr << "[ARM] Arm not connected: " << why << endl;
+        sendArmText("arm_error", "Arm not connected: " + why);
+        sendUpdateToPython("ERROR", "ARM");
         return;
     }
-
-    // Connect
-    sockaddr_in hint{};
-    hint.sin_family = AF_INET;
-    hint.sin_port = htons(port);
-    inet_pton(AF_INET, ipAddress.c_str(), &hint.sin_addr);
-
-    if (connect(sock, (sockaddr *)&hint, sizeof(hint)) < 0) // IF CANT CONNECT, ARM ISNT CONNECTED SO INFORM APP
+    if (s.fault)
     {
-        perror("Can't connect to server");
-        sendUpdateToPython("ERROR", "ARM"); // sends error message: ERROR=ARM
-        close(sock);
+        sendUpdateToPython("arm_fault", "1");
+        sendArmText("arm_error", "Safety fault latched. Clear it from Arm Check, then start again.");
+        sendUpdateToPython("ERROR", "ARM");
         return;
     }
+    sendUpdateToPython("arm_fault", "0");
 
-    // Send one command
-    std::string msgToSend = "3\t0.500000\t\n";
-
-    sendWithTimeout(sock, msgToSend, 5000); // only timeout this send
-
-    std::string response;
-    if (recvImmediate(sock, response, 5000, 1000))
+    // Calibrate every setup: the range belongs to this patient and this session.
+    gV.THERAPY_STAGE = "prepareForMax"; // homing to 0 deg
+    sendUpdateToPython("therapy_stage", gV.THERAPY_STAGE);
+    if (!armCommand("START calibrate 1 0"))
     {
-        // cout << "First receive successful";
+        sendUpdateToPython("ERROR", "ARM");
+        return;
     }
-    else
-    {
-        cerr << "No data received or error occurred\n";
-    }
-    for (int i = 0; i < 3000 / samplingRate; i++)
+    cout << "[ARM] Homing, then: move the arm as far as you can (10 s), then relax while it calibrates" << endl;
+    auto windowStart = chrono::steady_clock::time_point();
+    bool windowStarted = false;
+    for (int waited = 0;; waited += samplingRate)
     {
         if (gV.END_STAGE || gV.EMERGENCY_STOP)
         {
-            // stop everyting
+            armStop();
             std::exit(0);
         }
+        s = armStatus();
+        if (!s.ok || waited > 300000 || (!s.active && !s.busy))
+            break;
+        string stage = "prepareForMax";
+        if (s.active && !s.busy)
+        {
+            if (!windowStarted)
+                windowStart = chrono::steady_clock::now(), windowStarted = true;
+            auto ms = chrono::duration_cast<chrono::milliseconds>(chrono::steady_clock::now() - windowStart).count();
+            stage = ms < MAX_WINDOW_MS ? "max" : "calibrating"; // "calibrating": relax, the robot sweeps
+        }
+        if (stage != gV.THERAPY_STAGE)
+        {
+            gV.THERAPY_STAGE = stage;
+            sendUpdateToPython("therapy_stage", gV.THERAPY_STAGE);
+        }
+        sendArmPosition(s.angle, armRangeDeg);
         usleep(samplingRate * 1000);
     }
-
-    gV.THERAPY_STAGE = "prepareForMax";
-
-    // Send therapy_stage to app
-    sendUpdateToPython("therapy_stage", gV.THERAPY_STAGE);
-
-    std::string msgToSendtwo = "7\t0.500000\t\n";
-    sendWithTimeout(sock, msgToSendtwo, 5000); // only timeout this send
-    std::string responsetwo;
-    if (recvImmediate(sock, responsetwo, 5000, 1000))
+    if (!s.ok || !s.calibrated || s.calTop <= 0)
     {
-        // cout << "Second receive successful";
+        std::string why = s.ok ? s.message : "Arm service stopped replying";
+        cerr << "[ARM] Calibration failed: " << why << endl;
+        sendArmText("arm_error", why);
+        if (s.ok && s.fault)
+            sendUpdateToPython("arm_fault", "1");
+        sendUpdateToPython("ERROR", "ARM");
+        return;
     }
-    else
-    {
-        cerr << "No data received or error occurred\n";
-    }
-
-    usleep(3000 * 1000);
-    cout << "Start now" << endl;
-    std::string msgToSendthree = "0\t0.500000\t\n";
-    for (int i = 0; i < 10000 / samplingRate; i++)
-    {
-        gV.THERAPY_STAGE = "max";
-
-        // Send therapy_stage to app
-        sendUpdateToPython("therapy_stage", gV.THERAPY_STAGE);
-
-        send(sock, msgToSendthree.c_str(), msgToSendthree.size(), 0);
-        string responsethree;
-        if (recvImmediate(sock, responsethree, 5000, 28))
-        {
-            // Cleanup
-            responsethree.erase(std::remove(responsethree.begin(), responsethree.end(), '\r'), responsethree.end());
-            responsethree.erase(std::remove(responsethree.begin(), responsethree.end(), '\n'), responsethree.end());
-
-            // Replace ".." with "."
-            size_t pos = 0;
-            while ((pos = responsethree.find("..", pos)) != std::string::npos)
-            {
-                responsethree.replace(pos, 2, ".");
-                pos += 1;
-            }
-
-            // Extract third value
-            std::string thirdValue = extractThirdToken(responsethree);
-            double thirdNum = std::stod(thirdValue);
-            if (thirdNum < 1.0)
-            {
-                thirdNum = 1.0;
-            }
-            gV.POSITION = (thirdNum > 100) ? "100" : thirdValue;
-
-            // Send position to app
-            sendUpdateToPython("position", gV.POSITION);
-
-            if (thirdNum > maxPosition)
-            {
-                maxPosition = thirdNum;
-            }
-            // cout << "Current position: " << thirdNum << endl;
-        }
-
-        usleep(50 * 1000);
-    }
+    armRangeDeg = maxPosition = s.calTop;
+    cout << "[ARM] " << s.message << " Range 0-" << maxPosition << " deg" << endl;
+    sendArmPosition(s.angle, maxPosition);
     for (int i = 0; i < 4000 / samplingRate; i++)
     {
         if (gV.END_STAGE || gV.EMERGENCY_STOP)
-        {
-            // stop everyting
             std::exit(0);
-        }
         usleep(samplingRate * 1000);
         gV.THERAPY_STAGE = "soon";
-
-        // Send therapy_stage to app
         sendUpdateToPython("therapy_stage", gV.THERAPY_STAGE);
     }
-    std::string msgToSendfour = "4\t0.500000\t\n";
-    std::string responsefour;
-    sendWithTimeout(sock, msgToSendfour, 5000);
-    if (recvImmediate(sock, responsefour, 1000, 100))
-    {
-        // cout << "fourth data received succesfully" << endl;
-        // cout << "Fourth response: " << responsefour << endl;
-    }
-    else
-    {
-        cerr << "Fourth data failed to receive";
-    }
-    std::string msgToSendfifth = "7\t0.500000\t\n";
-    sendWithTimeout(sock, msgToSendfifth, 5000);
-    std::string responsefifth;
-    if (recvImmediate(sock, responsefifth, 1000, 100))
-    {
-        // cout << "fifth data received succesfully" << endl;
-        // cout << "Fifth response: " << responsefifth << endl;
-    }
-    else
-    {
-        cerr << "Fifth data failed to receive";
-    }
-    // cout << "\n---" << endl;
-    cout << "Max position reaced: " << maxPosition << endl;
-    // cout << "---\n"
-    //<< endl;
-    // Cleanup
-    // close(sock);
 }
 
+// Read-only: connects and shows the arm angle for 10 s. Sends no motion commands.
 void Hardware_Interface::debugArm()
 {
     cout << "[RUNNING] Debug arm Module" << endl;
-
-    int samplingRate = 50;
-    string ipAddress = "192.168.0.120"; // Replace with your robot arm's IP -> USE THIS
-    //string ipAddress = "127.0.0.1"; // LOCALHOST IP ADDRESS -> USED FOR AT HOME TESTS ONLY
-    int port = 11999;               // Replace with your robot arm's port
-
-    gV.POSITION = (0 > 100) ? "100" : "0";
     gV.HOME = "0";
-
-    // Send position to app
-    sendUpdateToPython("position", gV.POSITION);
-
-    // Create socket
-    sock = socket(AF_INET, SOCK_STREAM, 0);
-    if (sock < 0)
+    sendArmPosition(0, armRangeDeg);
+    ArmStatus s = armConnect();
+    for (int i = 0; i < 200; i++)
     {
-        perror("Can't create socket");
-        return;
-    }
-
-    // Connect
-    sockaddr_in hint{};
-    hint.sin_family = AF_INET;
-    hint.sin_port = htons(port);
-    inet_pton(AF_INET, ipAddress.c_str(), &hint.sin_addr);
-
-    if (connect(sock, (sockaddr *)&hint, sizeof(hint)) < 0) // IF CANT CONNECT, ARM ISNT CONNECTED SO INFORM APP
-    {
-        perror("Can't connect to server");
-        sendUpdateToPython("ERROR", "ARM"); // sends error message: ERROR=ARM
-        close(sock);
-        return;
-    }
-
-    // Send one command
-    std::string msgToSend = "3\t0.500000\t\n";
-
-    sendWithTimeout(sock, msgToSend, 5000); // only timeout this send
-
-    std::string response;
-    if (recvImmediate(sock, response, 5000, 1000))
-    {
-        // cout << "First receive successful";
-    }
-    else
-    {
-        cerr << "No data received or error occurred\n";
-    }
-
-    std::string msgToSendtwo = "7\t0.500000\t\n";
-    sendWithTimeout(sock, msgToSendtwo, 5000); // only timeout this send
-    std::string responsetwo;
-    if (recvImmediate(sock, responsetwo, 5000, 1000))
-    {
-        // cout << "Second receive successful";
-    }
-    else
-    {
-        cerr << "No data received or error occurred\n";
-    }
-
-    std::string msgToSendthree = "0\t0.500000\t\n";
-    bool stop = false;
-    while (!stop)
-    {
-        if (gV.END_STAGE || gV.EMERGENCY_STOP) // end next iteration
-            stop = true;
-
-        send(sock, msgToSendthree.c_str(), msgToSendthree.size(), 0);
-        string responsethree;
-        if (recvImmediate(sock, responsethree, 5000, 50))
+        s = armStatus();
+        if (!s.ok || !s.fresh)
         {
-            // Cleanup
-            responsethree.erase(std::remove(responsethree.begin(), responsethree.end(), '\r'), responsethree.end());
-            responsethree.erase(std::remove(responsethree.begin(), responsethree.end(), '\n'), responsethree.end());
-
-            // Replace ".." with "."
-            size_t pos = 0;
-            while ((pos = responsethree.find("..", pos)) != std::string::npos)
-            {
-                responsethree.replace(pos, 2, ".");
-                pos += 1;
-            }
-
-            // Extract third value
-            std::string thirdValue = extractThirdToken(responsethree);
-            double thirdNum = std::stod(thirdValue);
-            gV.POSITION = (thirdNum > 100) ? "100" : thirdValue;
-
-            // Send position to app
-            sendUpdateToPython("position", gV.POSITION);
+            std::string why = s.ok ? s.message : "Arm service (brain_bridge.py) is not running";
+            cerr << "[ARM] Arm not connected: " << why << endl;
+            sendArmText("arm_error", "Arm not connected: " + why);
+            sendUpdateToPython("ERROR", "ARM");
+            return;
         }
-
-        usleep(50 * 1000); // arm sampling rate
+        if (i % 20 == 0)
+            cout << "[ARM] angle " << s.angle << " deg, calibrated " << s.calibrated << ", fault " << s.fault << endl;
+        sendArmPosition(s.angle, s.calTop > 0 ? s.calTop : armRangeDeg);
+        usleep(50 * 1000);
     }
 }
 
@@ -1291,37 +1320,10 @@ void Hardware_Interface::setModule(string m)
 
 void Hardware_Interface::closeTCPConnection()
 {
-    for (int i = 0; i < 10; i++)
-    {
-        string msgToSend = "0\t0.000000\t\n";
-        this->sendWithTimeout(sock, msgToSend, 25000);
-
-        std::string response;
-        if (this->recvImmediate(sock, response, 2000, 50))
-        {
-            // cout << "First receive from protocol successful";
-        }
-        else
-        {
-            cerr << "No data received or error occurred\n";
-        }
-    }
-    for (int i = 0; i < 5; i++)
-    {
-        string msgToSend = "8\t0.500000\t\n";
-        this->sendWithTimeout(sock, msgToSend, 2000);
-
-        std::string response;
-        if (this->recvImmediate(sock, response, 25000, 50))
-        {
-            // cout << "First receive from protocol successful";
-        }
-        else
-        {
-            cerr << "No data received or error occurred\n";
-        }
-    }
-    // close it
-    close(sock);
-    cout << "[closeTCPConnection]TCP connection to arm has been closed" << endl;
+    // Ends any arm trial; the bridge keeps the Bluetooth link for the next module.
+    armStop();
+    if (armSock >= 0)
+        close(armSock);
+    armSock = -1;
+    cout << "[closeTCPConnection] Arm stopped and bridge connection closed" << endl;
 }

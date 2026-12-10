@@ -1,5 +1,6 @@
 #include "globalVariables.hpp"
 #include <iostream>
+#include <algorithm>
 #include <sstream>
 #include <sys/types.h>
 #include <sys/socket.h>
@@ -19,6 +20,11 @@ bool updateConnected = false;
 void updateGlobalVariable(const std::string &key, const std::string &value)
 {
     cout << "Key is: " << key << ", the value is: " << value << endl;
+    // The app sends "Tracking", "Assistive", "Low"...; the trial code compares lowercase.
+    std::string lower = value;
+    std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+    if (lower.rfind("free", 0) == 0)
+        lower = "free"; // the settings screen's default is "Free move"
     if (key == "PAGE")
         gV.PAGE = value;
     else if (key == "SURVEY")
@@ -27,11 +33,11 @@ void updateGlobalVariable(const std::string &key, const std::string &value)
     else if (key == "Procedure")
         gV.PROCEDURE = value; // updated to match what app sends
     else if (key == "Task")
-        gV.TASK = value; // updated to match what app sends
+        gV.TASK = lower;
     else if (key == "Mode")
-        gV.MODE = value; // updated to match what app sends
+        gV.MODE = lower;
     else if (key == "Level")
-        gV.LEVEL = value; // updated to match what app sends
+        gV.LEVEL = lower;
     else if (key == "DATE")
         gV.DATE = value;
     else if (key == "TARGETS_ARRAY")

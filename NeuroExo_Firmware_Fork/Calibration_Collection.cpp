@@ -169,6 +169,7 @@ void Calibration::Protocol_Calibration()
         // Send trial start time to app
         sendUpdateToPython("start_trial_time", timeStr);
         // While loop for the trial
+        bool armTrialTried = false, armTrialStarted = false, armTrialDone = false;
         while (flag_second)
         {
             double math_one = (maxPosition)*target_array[i + 1]; // maxPosition was the different input (original was MidOut_proportion)
@@ -238,72 +239,21 @@ void Calibration::Protocol_Calibration()
                 outside_db = out_first_db;
             }
 
-            if (i_two == (rounded_one + rounded_two))
+
+            // NeuroExo arm: robot-driven move to home while fixating, then the patient's trial to the target on the MOVE cue.
+            if (i_two == 0)
+                hI.armMoveTo(selector_one * maxPosition);
+            if (gV.MOVE && !armTrialTried)
             {
-                do
-                {
-                    string msgToSend = "3\t0.500000\t\n";
-                    hI.sendWithTimeout(hI.sock, msgToSend, 5000);
-
-                    std::string response;
-                    if (hI.recvImmediate(hI.sock, response, 5000, 1000))
-                    {
-                        // cout << "First receive from protocol successful\n";
-                    }
-                    else
-                    {
-                        cerr << "No data received or error occurred\n";
-                    }
-
-                    string msgToSendtwo = "7\t0.500000\t\n";
-                    hI.sendWithTimeout(hI.sock, msgToSendtwo, 5000);
-
-                    string responseTwo;
-                    if (hI.recvImmediate(hI.sock, responseTwo, 5000, 1000))
-                    {
-                        // cout << "Second receive from protocol successful\n";
-                    }
-                    else
-                    {
-                        cerr << "No data received or error occurred\n";
-                    }
-
-                    if (responseTwo.size() >= 2 && responseTwo.substr(0, 2) == "34")
-                    {
-                        break;
-                    }
-                } while (true);
+                armTrialTried = true;
+                armTrialStarted = hI.armTrial(gV.MODE, gV.LEVEL, math_one);
             }
-
-            string receivedMsg;
-            for (int j = 0; j < outside_integral; j++)
-            {
-                char msgOne[64];
-                snprintf(msgOne, sizeof(msgOne), "%d\t%f\t\n", out_first_integral, outside_db);
-                hI.sendWithTimeout(hI.sock, msgOne, 5000);
-                if (hI.recvImmediate(hI.sock, receivedMsg, 5000, 50))
-                {
-                    // cout << "no error at receivedMsg -> outside_integral for loop" << endl;
-                }
-                else
-                {
-                    cout << "error at receivedMsg" << endl;
-                }
-            }
-
-            receivedMsg.erase(std::remove(receivedMsg.begin(), receivedMsg.end(), '\r'), receivedMsg.end());
-            receivedMsg.erase(std::remove(receivedMsg.begin(), receivedMsg.end(), '\n'), receivedMsg.end());
-
-            size_t pos = 0;
-            while ((pos = receivedMsg.find("..", pos)) != std::string::npos)
-            {
-                receivedMsg.replace(pos, 2, ".");
-                pos += 1;
-            }
-
-            std::string thirdValue = hI.extractThirdToken(receivedMsg);
-            // cout << "[thirdValue] value: [" << thirdValue << "]" << endl;
-            double thirdNum = std::stod(thirdValue);
+            ArmStatus arm_st = hI.armStatus();
+            if (armTrialStarted && arm_st.ok && !arm_st.active && !arm_st.busy)
+                armTrialDone = true;
+            if (armTrialStarted && arm_st.ok && arm_st.active)
+                sendUpdateToPython("effort", to_string(arm_st.effort));
+            double thirdNum = arm_st.ok ? arm_st.angle : register_one;
             gV.POSITION = to_string(((thirdNum / maxPosition) * 100) > 100 ? 100.0 : ((thirdNum / maxPosition) * 100));
 
             // Send updated position to app
@@ -315,7 +265,7 @@ void Calibration::Protocol_Calibration()
             i_two++;
             usleep(samplingRate * 1000);
 
-            if (gV.END_STAGE || gV.EMERGENCY_STOP || (i_two >= (total_trial_length / samplingRate)) || indicator || indicator_two)
+            if (gV.END_STAGE || gV.EMERGENCY_STOP || (i_two >= (total_trial_length / samplingRate)) || (armTrialStarted ? armTrialDone : indicator) || indicator_two)
             {
                 // TEST PRINTS
                 // if (gV.EMERGENCY_STOP)
@@ -331,6 +281,7 @@ void Calibration::Protocol_Calibration()
                 usleep(40 * 1000);
             }
         } // end of inner while loop
+        std::string armResult = hI.armTrialEnded(armTrialStarted); // stops a still-running arm trial
         // GET TIME AT END OF TRIAL
         auto endTrial = chrono::system_clock::now();
         time_t t2 = chrono::system_clock::to_time_t(endTrial);
@@ -367,6 +318,8 @@ void Calibration::Protocol_Calibration()
         {
             gV.CONGRATS_LEVEL = "4";
         }
+        if (armResult == "target_reached")
+            gV.CONGRATS_LEVEL = "4"; // the arm confirmed the target
 
         gV.THERAPY_STAGE = "next";
         gV.END_OF_TRIAL = false;
@@ -384,72 +337,10 @@ void Calibration::Protocol_Calibration()
         double initial_num = register_one;
         for (int j = 0; j < (rest_period_length / samplingRate); j++)
         {
-            if (j == 0)
-            {
-                do
-                {
-                    string msgToSend = "4\t0.500000\t\n";
-                    hI.sendWithTimeout(hI.sock, msgToSend, 5000);
-
-                    std::string response;
-                    if (hI.recvImmediate(hI.sock, response, 5000, 1000))
-                    {
-                        // cout << "First receive from protocol successful\n";
-                    }
-                    else
-                    {
-                        cerr << "No data received or error occurred\n";
-                    }
-
-                    string msgToSendtwo = "7\t0.500000\t\n";
-                    hI.sendWithTimeout(hI.sock, msgToSendtwo, 5000);
-
-                    string responseTwo;
-                    if (hI.recvImmediate(hI.sock, responseTwo, 5000, 1000))
-                    {
-                        // cout << "Second receive from protocol successful\n";
-                    }
-                    else
-                    {
-                        cerr << "No data received or error occurred\n";
-                    }
-
-                    if (responseTwo.size() >= 1 && responseTwo.substr(0, 1) == "0")
-                    {
-                        break;
-                    }
-                } while (true);
-            }
-            double msgtoconvert = (atan((((initial_num) - (register_one)) * ATAN_scaler) * (M_PI / 180.0)) * 2) * arm;
-            int decimal = 1;
-            char msgTwo[64];
-            snprintf(msgTwo, sizeof(msgTwo), "%d\t%f\n", decimal, msgtoconvert);
-            hI.sendWithTimeout(hI.sock, msgTwo, 5000);
-
-            string two_recvMsg;
-            if (hI.recvImmediate(hI.sock, two_recvMsg, 5000, 50))
-            {
-                // cout << "no error at receivedMsg" << endl;
-            }
-            else
-            {
-                cout << "error at receivedMsg" << endl;
-            }
-
-            two_recvMsg.erase(std::remove(two_recvMsg.begin(), two_recvMsg.end(), '\r'), two_recvMsg.end());
-            two_recvMsg.erase(std::remove(two_recvMsg.begin(), two_recvMsg.end(), '\n'), two_recvMsg.end());
-
-            size_t pos = 0;
-            while ((pos = two_recvMsg.find("..", pos)) != std::string::npos)
-            {
-                two_recvMsg.replace(pos, 2, ".");
-                pos += 1;
-            }
-
-            std::string thirdValue_last = hI.extractThirdToken(two_recvMsg);
-            // cout << "[thirdValue_last] value: [" << thirdValue_last << "]" << endl;
-            double thirdNum_last = std::stod(thirdValue_last);
-            register_one = thirdNum_last;
+            // NeuroExo arm holds still at rest (the joint isn't back-drivable); just track the angle.
+            ArmStatus arm_rest = hI.armStatus();
+            if (arm_rest.ok)
+                register_one = arm_rest.angle;
 
             // ? SEND POSITION TO BLE DURING REST PERIOD
             // sendPositionToPython(thirdNum_last);
