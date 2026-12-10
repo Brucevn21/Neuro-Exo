@@ -77,14 +77,15 @@ Return path: Teensy telemetry frame → (I2C read by Nano) → BLE notify 2A57 �
 
 ## 3. Repository map
 
-The top-level folder is one git repo (`main`) that contains two nested, separately-cloned repos
-owned by the other team. They are untracked here: do not commit them into this repo.
+The top-level folder is one git repo (`main`, github Brucevn21/Neuro-Exo). It also holds two
+nested, separately-cloned repos owned by the other team (`NeuroExo_Firmware/`, `NeuroExo_Web_App/`);
+they are git-ignored here. Our changes to the EEG app live in the tracked fork `NeuroExo_Firmware_Fork/`.
 
 | Path | What it is | Runs on |
 |---|---|---|
 | `NeuroExoFirmware/` | **Our firmware + tools (PlatformIO).** Primary codebase. | Teensy, Nano, laptop, BBB |
 | `NeuroExoFirmware/src/main.cpp` | Teensy app: I2C slave, control interrupt, trials, serial output | Teensy 4.1 |
-| `NeuroExoFirmware/src/ControlAlgorithm.*` | Trial modes, PD + friction comp, assistive/resistive laws, safety | Teensy |
+| `NeuroExoFirmware/src/ControlAlgorithm.*` | Trial modes, PD + friction comp, assistive/resistive laws, safety. **Docs: `NeuroExoFirmware/docs/CONTROL_ALGORITHM.md`** | Teensy |
 | `NeuroExoFirmware/src/BaselineCalibration.*` | Relaxed-arm torque vs angle table (needed for Assistive/Resistive) | Teensy |
 | `NeuroExoFirmware/src/Nano33BLEFirmware.ino` | BLE↔I2C bridge + PMS; test modes via build flags | Nano 33 BLE |
 | `NeuroExoFirmware/lib/commProtocol/` | Frame encoder/parser shared by Teensy and Nano. **README = protocol spec** | both MCUs |
@@ -101,14 +102,14 @@ owned by the other team. They are untracked here: do not commit them into this r
 | `tools/flash_and_run.sh` | Build + flash Teensy and Nano, launch arm app + visualizer (Ctrl+Shift+B) | Linux laptop |
 | `CAD/` | Arm STEP assembly + `step_to_arm_model.py` → `arm_app/web/arm_model.json` | laptop |
 | `H_Robotics_Files/` | Earlier BBB-side C++/Python BLE clients, BlueZ benchmarks, protocol notes. Partly **stale** (says 10-byte telemetry; now 12). Reference only | BBB |
-| `PedExoTeensy_5/` | Older pediatric-exo Teensy firmware (CAN). Legacy, not part of this arm | — |
-| `NeuroExo_Firmware/` | **Other team's repo** (github liannesr/NeuroExo_Firmware): Brain-eNet EEG C++ app + `neuroexo_server.py`. Upstream copy; the BBB runs a modified version | BBB |
+| `NeuroExo_Firmware_Fork/` | **Our fork** of liannesr/NeuroExo_Firmware (Brain-eNet EEG C++ app + `neuroexo_server.py`) with the arm integration, as deployed on the BBB, plus `deploy/` systemd units. First commit = upstream `bc20c32` unchanged; `git log -p -- NeuroExo_Firmware_Fork` shows our changes. `FORK.md` lists them and how to deploy | BBB |
+| `NeuroExo_Firmware/` | Untracked clone of the upstream repo, for pulling their updates into the fork | — |
 | `NeuroExo_Web_App/` | **Other team's repo** (liannesr/NeuroExo_Web_App): Expo 52 React Native app, `react-native-ble-plx`, BLE in `contexts/BLEContext.jsx`, screens under `app/`. Our changes are on local branch `arm-integration` (d10ceb3, not pushed) | phone |
 | `PHONE_APP_RECOMMENDATIONS.md` | What the `arm-integration` branch changes and why | — |
 
-### What only exists on the BeagleBone
+### Where things live on the BeagleBone
 
-The arm integration of the EEG app is deployed on the BBB and is **not** in either nested repo:
+The deployed EEG app matches `NeuroExo_Firmware_Fork/` (as of 2026-12-09):
 
 - `~/Brain-eNet_v4/` — modified `Hardware_Interface.{cpp,hpp}` (arm* functions talking to
   :12000, replacing the old robot on 192.168.0.120:11999), `Calibration_Collection.cpp`,
@@ -120,8 +121,8 @@ The arm integration of the EEG app is deployed on the BBB and is **not** in eith
 - Laptop backups: `~/BBB_backups/Brain-eNet_v4_20261206-165902.tar.gz` (pre-change).
 
 If you change `tools/arm_app/{brain_bridge,controller,devices,protocol}.py`, copy them to the BBB
-and restart `neuroexo-arm-bridge`. Pull BBB-side C++ changes back to the laptop before relying on
-the local `NeuroExo_Firmware/` clone.
+and restart `neuroexo-arm-bridge`. Make EEG-app changes in `NeuroExo_Firmware_Fork/` and deploy
+from there (see its `FORK.md`); if anyone edits on the BBB directly, copy the files back into the fork.
 
 ## 4. Interfaces (the contracts between layers)
 
@@ -215,5 +216,6 @@ BLE telemetry does not.
 - Change a wire format → update every implementation and the tests in the same change (§4).
 - Keep the firmware docs (`NeuroExoFirmware/README.md`, `lib/commProtocol/README.md`) in step
   with behaviour; they contain ready-to-send packet tables whose CRCs must be recomputed.
-- Don't commit `NeuroExo_Firmware/` or `NeuroExo_Web_App/` into this repo; they have their own remotes.
+- Don't commit `NeuroExo_Firmware/` or `NeuroExo_Web_App/` into this repo (git-ignored); they have
+  their own remotes. EEG-app changes go in `NeuroExo_Firmware_Fork/`, one commit per change.
 - Mirror BBB deployments in `tools/arm_app/` and keep `*.orig` backups before editing on the BBB.

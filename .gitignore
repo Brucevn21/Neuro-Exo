@@ -1,2 +1,6 @@
 # Per-machine editor settings (each computer has its own paths)
 .vscode/settings.json
+
+# Other team's repos, cloned for reference (our EEG-app changes are in NeuroExo_Firmware_Fork/)
+NeuroExo_Firmware/
+NeuroExo_Web_App/
