@@ -25,6 +25,10 @@ void updateGlobalVariable(const std::string &key, const std::string &value)
     std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
     if (lower.rfind("free", 0) == 0)
         lower = "free"; // the settings screen's default is "Free move"
+    if (lower == "bend elbow")
+        lower = "flexion"; // the app's Task names for the trial code's flexion / extension
+    else if (lower == "straighten elbow")
+        lower = "extension";
     if (key == "PAGE")
         gV.PAGE = value;
     else if (key == "SURVEY")

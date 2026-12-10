@@ -20,7 +20,7 @@ their updates and merge them in here by hand.
 | `Testing_SVM.cpp` | Testing: the same, but the arm trial starts when the SVM predicts movement; the old robot's measure-mode switch is removed |
 | `globalVariables.cpp` | Settings from the app are lower-cased (`Tracking`, `Assistive`, `Low`...); "Free move" → `free` |
 | `neuroexo_server.py` | Arm Check screen: commands `ARM_CHECK`/`ARM_CHECK_END`, `ARM_HOME`, `ARM_DEMO`, `ARM_CALIBRATE`, `ARM_STOP`, `CLEAR_FAULT` go to `brain_bridge.py` over one persistent connection (refused while a therapy session runs); ~10 Hz updates `position=` (% of calibrated range), `arm_state=`, `arm_msg=`, `arm_error=`, `arm_fault=`. Serves the phone on the built-in radio (non-USB adapter first) and re-advertises after the phone disconnects. `trial_end=` / `effort=` come from the C++ app |
-| `deploy/` | systemd units as installed: `neuroexoserver.service`, `neuroexo-arm-bridge.service` and its drop-in `radio.conf` (`NEUROEXO_BT_ADAPTER=usb`) |
+| `deploy/` | systemd units as installed: `neuroexoserver.service`, `neuroexo-arm-bridge.service` and its drop-in `radio.conf` (`NEUROEXO_BT_ADAPTER=usb`); `neuroexoserver.any-adapter.conf` (drop-in: start once any Bluetooth adapter exists); `bluetooth.no-midi.conf` (drop-in for `bluetooth.service`: `bluetoothd -P midi`, so a connecting laptop's MIDI service doesn't trigger pairing and stop advertising). Also on the board: `ControllerMode = le` in `/etc/bluetooth/main.conf` |
 
 ## Deploying to the BeagleBone
 
