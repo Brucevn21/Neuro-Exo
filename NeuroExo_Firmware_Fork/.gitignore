@@ -1,0 +1,11 @@
+# Build outputs (upstream committed these; the fork keeps source only)
+*.o
+main
+brainenet
+mock_arm_server
+saveTrainingData
+test_i
+FIR-filter-class/devel
+spi-tools/src/spi-config
+spi-tools/src/spi-pipe
+.DS_Store

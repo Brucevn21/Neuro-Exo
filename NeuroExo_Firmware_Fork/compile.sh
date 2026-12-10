@@ -1,0 +1,1 @@
+g++ -std=c++17 -O3 amp.cpp main.cpp imu.cpp Calibration_Collection.cpp Testing_SVM.cpp FIR-filter-class/filt.cpp Hardware_Interface.cpp globalVariables.cpp -lpthread -o main -I/usr/include/eigen3 -lsoc -lstdc++fs -Wno-psabi
