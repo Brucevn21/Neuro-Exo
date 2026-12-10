@@ -2,6 +2,8 @@
 
 This repository contains the University of Houston New NeuroExo Senior Design project, focused on restoring arm mobility for stroke patients using an electronically controlled assistive/resistive exoskeleton system.
 
+For the whole system (phone app → BeagleBone EEG app → arm bridge → Nano → Teensy), what runs where, and how information flows, see [CONTEXT.md](CONTEXT.md).
+
 ## System Features
 
 ### Joint Control Modes
@@ -9,8 +11,9 @@ This repository contains the University of Houston New NeuroExo Senior Design pr
 The Teensy 4.1 firmware drives the joint through an ESCON motor controller in current mode. Each trial is started by one command packet and runs in one of these modes:
 
 - **Neutral**: robot-driven move to a target at a constant speed (Slow 3 °/s, Medium 7 °/s, High 15 °/s) for passive range of motion.
-- **Assistive**: patient-driven. The robot creeps toward the target and speeds up as it detects the patient's effort.
-- **Resistive**: the robot moves toward the target while the patient pushes against it.
+- **Assistive** (bicep workout): the robot moves at a fixed pace the patient can push up to (1 °/s creep with no push, 5 °/s with ~1 N·m) and brakes them if they get ahead, up to 0.6 / 3 / 6 N·m at Low / Medium / High.
+- **Resistive**: the robot moves toward the target at 10 °/s while the patient pushes against it, with up to 1.8 / 9 / 18 N·m beyond what the relaxed arm needs.
+- **Calibrate** setting 1 first lets the patient move the arm to their own maximum (motor off for 10 s), then calibrates 0° to that angle.
 - **Calibrate**: a relaxed sweep that records the torque the arm needs at each angle. Required before Assistive or Resistive.
 - **Demo**: a 0° → 70° → 0° sweep with no one attached.
 - **Home**: a move back to 0°.
@@ -18,6 +21,7 @@ The Teensy 4.1 firmware drives the joint through an ESCON motor controller in cu
 Position tracking uses a PD controller with static/sliding friction compensation, so the geared joint moves smoothly at low speed. Safety checks stop the motor on over-speed, a tracking error over 10° (Neutral/Demo/Home), invalid encoder data, or a time limit, and the protocol's stop packet ends any trial.
 
 Implementation references:
+- [Control algorithm documentation](NeuroExoFirmware/docs/CONTROL_ALGORITHM.md) (control laws, calibration, safety layers, gains)
 - NeuroExoFirmware/src/ControlAlgorithm.cpp
 - NeuroExoFirmware/src/main.cpp
 - NeuroExoFirmware/lib/commProtocol/README.md (packet format and mode details)

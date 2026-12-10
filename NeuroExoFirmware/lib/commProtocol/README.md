@@ -36,8 +36,8 @@ Payload fields:
 | Byte | Field | Values |
 | ---: | --- | --- |
 | 3 | `MODE` | `0` Resistive, `1` Assistive, `2` Neutral, `3` Calibrate, `4` Demo, `5` Home |
-| 4 | `SETTING` | Neutral / Demo / Home: speed `0` Slow, `1` Medium, `2` High. Assistive / Resistive: level `1` Low, `2` Medium, `3` High. Calibrate: ignored (send `0`) |
-| 5-6 | `targetAngleDeg` | Signed `int16_t`, big-endian, degrees. Calibrate: the far end of the sweep. Demo / Home: ignored (send `0`) |
+| 4 | `SETTING` | Neutral / Demo / Home: speed `0` Slow, `1` Medium, `2` High. Assistive / Resistive: level `1` Low, `2` Medium, `3` High. Calibrate: `0` sweep to the target, `1` patient max first (see below) |
+| 5-6 | `targetAngleDeg` | Signed `int16_t`, big-endian, degrees. Calibrate setting `0`: the far end of the sweep. Calibrate setting `1`, Demo, Home: ignored (send `0`) |
 
 A frame whose `SETTING` is out of range for its mode (e.g. Assistive with `0`) is invalid and discarded.
 
@@ -120,13 +120,13 @@ A valid control frame starts a trial when no trial is running. What the robot do
 | Mode | What happens |
 | --- | --- |
 | Neutral | Robot-driven move from the current angle to the target at a constant speed (Slow 3 °/s, Medium 7 °/s, High 15 °/s), so the move time depends on the distance. The patient can stay passive. |
-| Assistive | Patient-driven. The robot creeps toward the target (1 °/s at Low up to 5 °/s at High) and speeds up as it detects the patient helping: speed = creep + effort / ((1 - level) x 28.6 N·m·s/rad), up to 45 °/s, slowing near the target. The same push moves the arm faster at higher levels. |
-| Resistive | The robot moves toward the target at 10 °/s while the patient pushes against it. It pushes at most level (0.1 / 0.5 / 0.9) x 10 N·m beyond what the relaxed arm needs (Medium = 5 N·m); resisting harder than that stalls the arm. |
+| Assistive | Bicep workout at a fixed pace. With no push the robot creeps toward the target at 1 °/s; a push of about 1 N·m brings it to the full pace of 5 °/s (every level). If the patient gets ahead of the pace the robot brakes them (about 5 N·m per degree ahead), capped at 0.6 / 3 / 6 N·m for Low / Medium / High: below the cap the pace holds, above it the patient moves faster against that steady load. It never pulls the arm back when they let go. Slows near the target. |
+| Resistive | The robot moves toward the target at 10 °/s while the patient pushes against it. It pushes at most level (0.1 / 0.5 / 1.0) x 18 N·m (the motor's maximum) beyond what the relaxed arm needs: 1.8 / 9 / 18 N·m for Low / Medium / High; resisting harder than that stalls the arm. |
 | Demo | For showing the device with no one attached. A robot-driven sweep 0° → 70° → 0° at the Neutral speed for the setting. If the joint is not already within 1° of 0° it first moves to 0° the same way. Ends back at 0°. No calibration needed. |
 | Home | Robot-driven move from the current angle to 0° at the Neutral speed for the setting. No calibration needed. |
-| Calibrate | With the patient relaxed, the robot moves from the current angle to the target and back twice (5 °/s, then 20 °/s), recording the torque the relaxed arm needs at each angle. Run once per session; Assistive and Resistive trials are refused until a calibration covers their range. |
+| Calibrate | With the patient relaxed, the robot moves from the current angle to the target and back twice (5 °/s, then 20 °/s), recording the torque the relaxed arm needs at each angle. Run once per session; Assistive and Resistive trials are refused until a calibration covers their range. With setting `1` the range is the patient's: the motor turns off for 10 s while the patient moves the arm as far as they can, the furthest angle (capped at the 80° limit) becomes the top, the robot returns to 0° at the medium Neutral speed, then sweeps 0° → top as above. The whole sequence is one trial (`MotionActive` throughout). Under 20° it ends with no calibration stored. Any previous calibration is cleared when it starts. |
 
-The joint isn't back-drivable, so the robot always does the moving and reads the patient's effort as the calibrated relaxed-arm torque minus the torque it is commanding. A Teensy reset loses the calibration, and calibration is rejected (status bit `Calibrated` stays clear) if the arm doesn't move steadily enough to measure.
+The robot does the moving in every powered mode and reads the patient's effort as the calibrated relaxed-arm torque minus the torque it is commanding. A Teensy reset loses the calibration, and calibration is rejected (status bit `Calibrated` stays clear) if the arm doesn't move steadily enough to measure. The control laws, gains and safety layers are described in [docs/CONTROL_ALGORITHM.md](../../docs/CONTROL_ALGORITHM.md).
 
 A trial ends when the first of these happens:
 

@@ -8,6 +8,8 @@ Control commands travel from the BeagleBone to the Nano over BLE, then from the 
 
 Messages use framed binary packets with start/stop markers, payload length, and CRC-8 validation. Control frames are 9 bytes; telemetry frames are 12 bytes; stop frames are 5 bytes. See the detailed [communication protocol documentation](lib/commProtocol/README.md).
 
+How the Teensy turns a trial into motor current (control laws per mode, calibration, patient-effort estimate, safety layers, all gains) is in the [control algorithm documentation](docs/CONTROL_ALGORITHM.md).
+
 ## Example packets
 
 Write one packet once to the BLE command characteristic `2A56` (ideally as a write with response) to start a trial; it runs until the joint reaches the target or a stop packet arrives. A start packet sent while a trial is running is ignored. The fifth byte is the speed or level and the second-to-last byte is the CRC, which changes with it, so copy whole packets rather than editing a single byte. See the [protocol documentation](lib/commProtocol/README.md#trials) for how each mode behaves.
